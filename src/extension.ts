@@ -4,6 +4,7 @@ import * as fs from 'fs';
 import * as lspClient from './client/lspClient.js';
 import { DatamapTreeProvider, DatamapTreeItem } from './datamap/datamapTreeProvider.js';
 import { SoarSearchViewProvider } from './soarSearchViewProvider.js';
+import { DatamapGraphPanel } from './datamap/datamapGraphPanel.js';
 import { DatamapValidator } from './datamap/datamapValidator.js';
 import { createDiagnostics } from './datamap/datamapDiagnostics.js';
 import { DatamapMetadataCache } from './datamap/datamapMetadata.js';
@@ -1131,10 +1132,29 @@ export async function activate(context: vscode.ExtensionContext) {
     })
   );
 
+  // Visual data map (Cytoscape webview); follows datamap tree reloads/edits
+  context.subscriptions.push(
+    vscode.commands.registerCommand('soar.showDatamapGraph', () => {
+      const getContext = () => datamapProvider.getProjectContext();
+      if (!getContext()) {
+        vscode.window.showInformationMessage(
+          'No active Soar project. Select one with "Soar: Select Project".'
+        );
+        return;
+      }
+      DatamapGraphPanel.show(context.extensionUri, {
+        getContext,
+        onEdited: () => datamapProvider.refresh(),
+      });
+    }),
+    datamapProvider.onDidChangeTreeData(() => DatamapGraphPanel.refreshIfOpen())
+  );
+
   // Auto-validate on file save
   context.subscriptions.push(
     vscode.workspace.onDidSaveTextDocument(async document => {
       if (document.languageId === 'soar') {
+        DatamapGraphPanel.refreshUsageIfOpen();
         // A saved production may change operator augmentations; rebuild the
         // project-wide index so the propose/apply check stays accurate.
         const ctx = datamapProviderGlobal?.getProjectContext();

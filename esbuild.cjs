@@ -101,13 +101,27 @@ async function main() {
     plugins: [esbuildProblemMatcherPlugin, distPackageJsonPlugin],
   });
 
+  // Build visual data map webview (browser bundle, not CJS/node)
+  const webviewCtx = await esbuild.context({
+    entryPoints: ['src/webview/datamapGraphWebview.tsx'],
+    bundle: true,
+    format: 'iife',
+    minify: production,
+    sourcemap: !production,
+    sourcesContent: false,
+    platform: 'browser',
+    outfile: 'dist/datamapGraphWebview.js',
+    define: { 'process.env.NODE_ENV': production ? '"production"' : '"development"' },
+    logLevel: 'silent',
+    plugins: [esbuildProblemMatcherPlugin],
+  });
+
+  const contexts = [extensionCtx, serverCtx, mcpServerCtx, webviewCtx];
   if (watch) {
-    await Promise.all([extensionCtx.watch(), serverCtx.watch(), mcpServerCtx.watch()]);
+    await Promise.all(contexts.map(c => c.watch()));
   } else {
-    await Promise.all([extensionCtx.rebuild(), serverCtx.rebuild(), mcpServerCtx.rebuild()]);
-    await extensionCtx.dispose();
-    await serverCtx.dispose();
-    await mcpServerCtx.dispose();
+    await Promise.all(contexts.map(c => c.rebuild()));
+    await Promise.all(contexts.map(c => c.dispose()));
   }
 }
 

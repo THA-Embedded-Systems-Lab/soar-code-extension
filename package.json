@@ -204,6 +204,12 @@
         "icon": "$(check)"
       },
       {
+        "command": "soar.showDatamapGraph",
+        "title": "Show Visual Data Map",
+        "category": "Soar",
+        "icon": "$(type-hierarchy)"
+      },
+      {
         "command": "soar.checkProject",
         "title": "Check Project",
         "category": "Soar",
@@ -411,6 +417,11 @@
           "group": "navigation@3"
         },
         {
+          "command": "soar.showDatamapGraph",
+          "when": "view == soarDatamap",
+          "group": "navigation@4"
+        },
+        {
           "command": "soar.undo",
           "when": "view == soarLayout && soar.canUndo",
           "group": "navigation@0"
@@ -593,6 +604,8 @@
   "devDependencies": {
     "@types/mocha": "^10.0.10",
     "@types/node": "^26.x",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
     "@types/vscode": "^1.125.0",
     "@typescript-eslint/eslint-plugin": "^8.62.1",
     "@typescript-eslint/parser": "^8.62.1",
@@ -611,9 +624,14 @@
     "typescript": "^6.0.3"
   },
   "dependencies": {
+    "@dagrejs/dagre": "^3.1.1",
     "@modelcontextprotocol/sdk": "^1.29.0",
+    "@xyflow/react": "^12.12.0",
     "chevrotain": "^12.0.0",
+    "fuse.js": "^7.5.0",
     "ignore": "^7.0.5",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
     "vscode-languageclient": "^10.1.0",
     "vscode-languageserver": "^10.1.0",
     "vscode-languageserver-textdocument": "^1.0.12"

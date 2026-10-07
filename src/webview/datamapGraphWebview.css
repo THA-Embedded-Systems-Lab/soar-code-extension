@@ -1,0 +1,577 @@
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+body {
+  color: var(--vscode-foreground);
+  background: var(--vscode-editor-background);
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--vscode-panel-border);
+}
+
+.toolbar button {
+  background: var(--vscode-button-secondaryBackground);
+  color: var(--vscode-button-secondaryForeground);
+  border: none;
+  padding: 3px 10px;
+  cursor: pointer;
+}
+
+.toolbar button:hover {
+  background: var(--vscode-button-secondaryHoverBackground);
+}
+
+.legend {
+  display: flex;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  border: 2px solid var(--kind-color);
+  background: var(--kind-fill);
+  display: inline-block;
+}
+
+.canvas {
+  flex: 1;
+  min-height: 0;
+}
+
+.empty {
+  padding: 24px;
+}
+
+/* Node kinds. High-level operators are deliberately the loudest. */
+.kind-state {
+  --kind-color: #4caf50;
+  --kind-fill: rgba(76, 175, 80, 0.2);
+}
+.kind-operator {
+  --kind-color: #3b82f6;
+  --kind-fill: rgba(59, 130, 246, 0.2);
+}
+.kind-high-level-operator {
+  --kind-color: #f59e0b;
+  --kind-fill: rgba(245, 158, 11, 0.35);
+}
+.kind-substate {
+  --kind-color: #a855f7;
+  --kind-fill: rgba(168, 85, 247, 0.2);
+}
+.kind-other {
+  --kind-color: #888888;
+  --kind-fill: rgba(136, 136, 136, 0.12);
+}
+
+.vertex-node {
+  min-width: 160px;
+  border: 2px solid var(--kind-color);
+  border-radius: 6px;
+  background: var(--vscode-editor-background);
+  color: var(--vscode-foreground);
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 12px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+}
+
+.vertex-node.kind-high-level-operator {
+  border-width: 3px;
+}
+
+.vertex-header {
+  position: relative;
+  padding: 5px 10px;
+  font-weight: 600;
+  background: var(--kind-fill);
+  border-bottom: 1px solid var(--kind-color);
+  border-radius: 4px 4px 0 0;
+}
+
+.vertex-rows {
+  padding: 3px 0;
+}
+
+.attr-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 22px;
+  padding: 0 10px;
+  box-sizing: border-box;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.attr-row:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+
+.attr-row.selected {
+  background: var(--vscode-list-activeSelectionBackground);
+  color: var(--vscode-list-activeSelectionForeground);
+}
+
+.attr-name {
+  flex: 1;
+}
+
+.attr-value {
+  opacity: 0.65;
+}
+
+.attr-value.warn {
+  color: var(--vscode-editorWarning-foreground);
+  opacity: 1;
+}
+
+.attr-toggle {
+  width: 16px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.8;
+}
+
+.attr-toggle:hover {
+  opacity: 1;
+}
+
+.react-flow {
+  background: var(--vscode-editor-background);
+}
+
+.react-flow__handle {
+  width: 6px;
+  height: 6px;
+  min-width: 0;
+  min-height: 0;
+  border: none;
+  background: var(--kind-color, #888);
+  opacity: 0.8;
+}
+
+.detail {
+  padding: 6px 10px;
+  border-top: 1px solid var(--vscode-panel-border);
+  min-height: 1.4em;
+  max-height: 35%;
+  overflow: auto;
+  font-family: var(--vscode-editor-font-family, monospace);
+}
+
+.detail .status {
+  margin-top: 2px;
+}
+.status-tested-not-created {
+  color: #ef4444;
+}
+.status-created-not-tested {
+  color: #eab308;
+}
+.status-unused {
+  opacity: 0.7;
+}
+
+.detail .hint {
+  margin-top: 4px;
+  opacity: 0.55;
+  font-size: 11px;
+}
+
+.ref-groups {
+  display: flex;
+  gap: 24px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.ref-title {
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.ref-list {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  max-height: 120px;
+  overflow: auto;
+}
+
+.ref {
+  border: none;
+  background: transparent;
+  color: var(--vscode-textLink-foreground);
+  font: inherit;
+  padding: 1px 0;
+  cursor: pointer;
+  text-align: left;
+}
+
+.ref:hover {
+  text-decoration: underline;
+}
+
+.ref-file {
+  margin-left: 8px;
+  opacity: 0.55;
+  color: var(--vscode-foreground);
+}
+
+.toolbar-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.toolbar select {
+  background: var(--vscode-dropdown-background);
+  color: var(--vscode-dropdown-foreground);
+  border: 1px solid var(--vscode-dropdown-border);
+  max-width: 260px;
+}
+
+/* Rule-usage overlay on attribute rows */
+.attr-row.usage-tested-not-created {
+  box-shadow: inset 3px 0 0 #ef4444;
+}
+.attr-row.usage-created-not-tested {
+  box-shadow: inset 3px 0 0 #eab308;
+}
+.attr-row.usage-unused {
+  opacity: 0.55;
+  font-style: italic;
+}
+
+.usage-key {
+  padding-left: 6px;
+}
+.usage-key.usage-tested-not-created {
+  border-left: 3px solid #ef4444;
+}
+.usage-key.usage-created-not-tested {
+  border-left: 3px solid #eab308;
+}
+.usage-key.usage-unused {
+  border-left: 3px solid #888;
+  opacity: 0.7;
+}
+
+.attr-badges {
+  display: inline-flex;
+  gap: 4px;
+  font-size: 10px;
+}
+.badge-t {
+  color: #60a5fa;
+}
+.badge-c {
+  color: #4ade80;
+}
+
+/* Single-rule highlight mode */
+.attr-row.rule-tests {
+  background: rgba(96, 165, 250, 0.3);
+}
+.attr-row.rule-creates {
+  background: rgba(74, 222, 128, 0.3);
+}
+.attr-row.rule-both {
+  background: linear-gradient(90deg, rgba(96, 165, 250, 0.3), rgba(74, 222, 128, 0.3));
+}
+.attr-row.rule-dim {
+  opacity: 0.35;
+}
+
+/* Edit actions */
+.attr-actions {
+  display: inline-flex;
+  width: 34px;
+  justify-content: flex-end;
+  visibility: hidden;
+}
+.attr-row:hover .attr-actions {
+  visibility: visible;
+}
+.attr-actions button {
+  padding: 0 3px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.75;
+}
+.attr-actions button:hover {
+  opacity: 1;
+  color: var(--vscode-textLink-foreground);
+}
+
+.add-row {
+  display: flex;
+  gap: 8px;
+  height: 22px;
+  align-items: center;
+  padding: 0 10px;
+}
+.add-row button {
+  border: none;
+  background: transparent;
+  color: var(--vscode-textLink-foreground);
+  font: inherit;
+  cursor: pointer;
+  padding: 0;
+  opacity: 0.7;
+}
+.add-row button:hover {
+  opacity: 1;
+  text-decoration: underline;
+}
+
+/* Edges are clickable (an edge id is its source row's id, so this selects that attribute) */
+.react-flow__edge {
+  cursor: pointer;
+}
+.react-flow__edge:hover .react-flow__edge-path {
+  stroke-width: 3px;
+}
+.react-flow__edge.edge-selected .react-flow__edge-path {
+  filter: drop-shadow(0 0 3px #3794ff);
+}
+
+/* Follow the VS Code theme instead of React Flow's own light/dark palette */
+.react-flow,
+.react-flow.dark,
+.react-flow.light {
+  --xy-background-color: var(--vscode-editor-background);
+  --xy-background-pattern-color: var(--vscode-editorIndentGuide-background, #8884);
+  --xy-controls-button-background-color: var(--vscode-button-secondaryBackground);
+  --xy-controls-button-background-color-hover: var(--vscode-button-secondaryHoverBackground);
+  --xy-controls-button-color: var(--vscode-button-secondaryForeground);
+  --xy-controls-button-color-hover: var(--vscode-button-secondaryForeground);
+  --xy-controls-button-border-color: var(--vscode-panel-border);
+  --xy-attribution-background-color: transparent;
+}
+.react-flow__attribution {
+  color: var(--vscode-descriptionForeground);
+}
+
+/* Search highlights */
+.attr-row.search-match,
+.vertex-header.search-match {
+  background: var(--vscode-editor-findMatchHighlightBackground, rgba(234, 179, 8, 0.4));
+}
+.attr-row.search-current,
+.vertex-header.search-current {
+  background: var(--vscode-editor-findMatchBackground, rgba(234, 179, 8, 0.8));
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+.vertex-node.search-dim {
+  opacity: 0.4;
+}
+
+/* Spotlight-style search palette */
+.spot-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 12vh;
+  background: rgba(0, 0, 0, 0.35);
+}
+.spot {
+  width: min(680px, 92vw);
+  background: var(--vscode-quickInput-background, var(--vscode-editorWidget-background));
+  color: var(--vscode-quickInput-foreground, var(--vscode-foreground));
+  border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border));
+  border-radius: 10px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+}
+.spot-input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 14px 18px;
+  font-size: 16px;
+  font-family: inherit;
+  color: inherit;
+  background: transparent;
+  border: none;
+  outline: none;
+}
+.spot-results {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  max-height: 50vh;
+  overflow: auto;
+  border-top: 1px solid var(--vscode-panel-border);
+}
+.spot-empty {
+  padding: 10px 14px;
+  opacity: 0.6;
+}
+.spot-item {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.spot-item.active {
+  background: var(
+    --vscode-quickInputList-focusBackground,
+    var(--vscode-list-activeSelectionBackground)
+  );
+  color: var(--vscode-quickInputList-focusForeground, var(--vscode-list-activeSelectionForeground));
+}
+.spot-type {
+  flex: none;
+  min-width: 118px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.85;
+  border-left: 3px solid var(--kind-color, #888);
+  padding-left: 6px;
+}
+.spot-type.type-attribute {
+  border-color: #60a5fa;
+}
+.spot-type.type-value {
+  border-color: #2dd4bf;
+}
+.spot-type.type-rule {
+  border-color: #4ade80;
+}
+.spot-primary {
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-weight: 600;
+}
+.spot-badge {
+  font-size: 10px;
+  padding: 0 5px;
+  border-radius: 8px;
+  border: 1px solid currentColor;
+  opacity: 0.7;
+}
+.spot-secondary {
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0.6;
+  font-size: 12px;
+}
+.spot-fuzzy {
+  font-size: 10px;
+  opacity: 0.6;
+  font-style: italic;
+}
+
+.detail .comment {
+  margin: 2px 0;
+  white-space: pre-wrap;
+  font-family: var(--vscode-font-family);
+  opacity: 0.9;
+}
+
+/* Vertex context menu */
+.ctx-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+}
+.ctx-menu {
+  position: fixed;
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  min-width: 220px;
+  background: var(--vscode-menu-background, var(--vscode-editorWidget-background));
+  color: var(--vscode-menu-foreground, var(--vscode-foreground));
+  border: 1px solid
+    var(--vscode-menu-border, var(--vscode-widget-border, var(--vscode-panel-border)));
+  border-radius: 6px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+}
+.ctx-title {
+  padding: 4px 10px;
+  font-weight: 600;
+  opacity: 0.7;
+  font-size: 11px;
+  text-transform: uppercase;
+}
+.ctx-empty {
+  padding: 4px 10px;
+  opacity: 0.6;
+}
+.ctx-item {
+  padding: 4px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ctx-item:hover {
+  background: var(--vscode-menu-selectionBackground, var(--vscode-list-hoverBackground));
+  color: var(--vscode-menu-selectionForeground, inherit);
+}
+
+/* File icon in the top-right corner of vertices that have an associated file/folder */
+.vertex-header {
+  padding-right: 30px;
+}
+.node-file-btn {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.7;
+}
+.node-file-btn:hover {
+  opacity: 1;
+  background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.25));
+}

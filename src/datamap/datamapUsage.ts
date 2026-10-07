@@ -49,6 +49,21 @@ export interface DatamapAttributeUsage {
   created: Set<string>;
 }
 
+/** A production that tests (LHS) or creates (RHS) an attribute name. */
+export interface AttributeReference {
+  /** Soar document URI/path the production lives in. */
+  uri: string;
+  production: string;
+  /** 0-based line of the first matching attribute within the production. */
+  line: number;
+}
+
+/** Per-attribute-name references, one entry per production and side. */
+export interface AttributeReferenceIndex {
+  tested: Map<string, AttributeReference[]>;
+  created: Map<string, AttributeReference[]>;
+}
+
 /** One report bucket per {@link DatamapUsageKind}. */
 export interface DatamapUsageReport {
   neverTestedOrCreated: StaleDatamapItem[];
@@ -98,6 +113,51 @@ const KIND_MESSAGE: Record<DatamapUsageKind, string> = {
 /* eslint-enable @typescript-eslint/naming-convention */
 
 export class DatamapUsageAnalyzer {
+  /**
+   * Like {@link collectAttributeUsage}, but records *which productions* test or
+   * create each attribute-name segment (one reference per production and side,
+   * at the first matching occurrence). Same segment-splitting and side rules.
+   */
+  static collectAttributeReferences(documents: SoarDocument[]): AttributeReferenceIndex {
+    const index: AttributeReferenceIndex = { tested: new Map(), created: new Map() };
+    for (const document of documents) {
+      for (const production of document.productions) {
+        const seen = new Set<string>();
+        for (const attr of production.attributes) {
+          if (!attr.name) {
+            continue;
+          }
+          const sides: ('tested' | 'created')[] =
+            attr.side === 'lhs'
+              ? ['tested']
+              : attr.side === 'rhs'
+                ? ['created']
+                : ['tested', 'created'];
+          for (const segment of attr.name.split('.')) {
+            if (segment.length === 0) {
+              continue;
+            }
+            for (const side of sides) {
+              const key = `${side}\0${segment}`;
+              if (seen.has(key)) {
+                continue;
+              }
+              seen.add(key);
+              const list = index[side].get(segment) ?? [];
+              list.push({
+                uri: document.uri,
+                production: production.name,
+                line: attr.range.start.line,
+              });
+              index[side].set(segment, list);
+            }
+          }
+        }
+      }
+    }
+    return index;
+  }
+
   /**
    * Collect every attribute-name segment referenced by any production, split by
    * production side. Dotted paths are split into segments so `^io.input-link.x`

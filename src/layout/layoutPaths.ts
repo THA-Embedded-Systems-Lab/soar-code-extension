@@ -1,0 +1,44 @@
+/**
+ * Pure (no `vscode` import) resolution of layout nodes to their on-disk paths.
+ *
+ * Mirrors the layout rules used by `ProjectSync`: a node's `folder` extends the
+ * folder chain for its children, a node's `file` lives in the node's own folder —
+ * except for high-level operators, whose operator `file` stays in the *parent*
+ * folder while their `folder` holds the substate files.
+ */
+
+import * as path from 'path';
+import { LayoutNode, VisualSoarProject, hasChildren } from '../server/visualSoarProject.js';
+
+export interface LayoutNodePaths {
+  /** File path relative to the project directory (the `.vsa.json` location). */
+  file?: string;
+  /** Folder path relative to the project directory. */
+  folder?: string;
+}
+
+export function buildLayoutPathIndex(project: VisualSoarProject): Map<string, LayoutNodePaths> {
+  const index = new Map<string, LayoutNodePaths>();
+
+  const visit = (node: LayoutNode, parentFolder: string): void => {
+    const folder =
+      'folder' in node && node.folder ? path.join(parentFolder, node.folder) : parentFolder;
+    const entry: LayoutNodePaths = {};
+    if ('folder' in node && node.folder) {
+      entry.folder = folder;
+    }
+    if ('file' in node && node.file) {
+      const highLevel =
+        node.type === 'HIGH_LEVEL_OPERATOR' || node.type === 'HIGH_LEVEL_FILE_OPERATOR';
+      entry.file = path.join(highLevel ? parentFolder : folder, node.file);
+    }
+    index.set(node.id, entry);
+    if (hasChildren(node) && node.children) {
+      for (const child of node.children) {
+        visit(child, folder);
+      }
+    }
+  };
+  visit(project.layout, '');
+  return index;
+}

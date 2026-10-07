@@ -12,6 +12,7 @@ export const SOAR_MCP_TOOL_NAMES = {
   layoutAddImpasseOperator: 'layout_add_impasse_operator_node',
   layoutAddFile: 'layout_add_production_file_node',
   layoutAddFolder: 'layout_add_folder_node',
+  layoutPromoteOperator: 'layout_promote_operator_to_high_level_node',
   agentConnect: 'agent_runtime_connect',
   agentDisconnect: 'agent_runtime_disconnect',
   agentGetStatus: 'agent_runtime_get_status',
@@ -234,6 +235,19 @@ export const SOAR_MCP_TOOLS = [
         projectFile: { type: 'string' },
         parentNodeId: { type: 'string' },
         folderName: { type: 'string' },
+      },
+    },
+  },
+  {
+    name: SOAR_MCP_TOOL_NAMES.layoutPromoteOperator,
+    description:
+      "Promote an existing plain OPERATOR layout node to a HIGH_LEVEL_OPERATOR (substate): creates the operator folder with elaborations.soar and <name>_source.soar, a new substate datamap vertex, and updates the layout. The operator's own .soar file stays where it is. Idempotent: an operator that is already high-level is returned unchanged. Find nodeId with layout_find_nodes. Afterwards, add sub-operators with layout_add_operator_node using this node as parentNodeId.",
+    inputSchema: {
+      type: 'object',
+      required: ['projectFile', 'nodeId'],
+      properties: {
+        projectFile: { type: 'string' },
+        nodeId: { type: 'string', description: 'Layout node id of the OPERATOR to promote' },
       },
     },
   },

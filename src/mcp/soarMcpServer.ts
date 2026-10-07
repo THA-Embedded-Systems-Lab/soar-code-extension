@@ -7,6 +7,7 @@ import {
   AddLayoutFolderInput,
   AddLayoutImpasseOperatorInput,
   AddLayoutOperatorInput,
+  PromoteLayoutOperatorInput,
   GetLayoutNodeInput,
   CheckDatamapIntegrityInput,
   CreateAttributeInput,
@@ -119,6 +120,7 @@ const PROJECT_SCOPED_TOOL_NAMES = new Set<string>([
   SOAR_MCP_TOOL_NAMES.layoutAddImpasseOperator,
   SOAR_MCP_TOOL_NAMES.layoutAddFile,
   SOAR_MCP_TOOL_NAMES.layoutAddFolder,
+  SOAR_MCP_TOOL_NAMES.layoutPromoteOperator,
 ]);
 
 function resolveProjectQueueKey(
@@ -362,6 +364,21 @@ async function main() {
               toolName,
               durationMs: Date.now() - startedAt,
               nodeId: result.nodeId,
+            });
+            return asJsonToolResult({ ok: true, result });
+          }
+
+          case SOAR_MCP_TOOL_NAMES.layoutPromoteOperator: {
+            const input: PromoteLayoutOperatorInput = {
+              projectFile: assertString(args.projectFile, 'projectFile'),
+              nodeId: assertString(args.nodeId, 'nodeId'),
+            };
+            const result = await core.promoteLayoutOperator(input);
+            log('info', 'Tool call succeeded', {
+              toolName,
+              durationMs: Date.now() - startedAt,
+              nodeId: result.nodeId,
+              alreadyHighLevel: result.alreadyHighLevel,
             });
             return asJsonToolResult({ ok: true, result });
           }

@@ -12,6 +12,7 @@
   "layout_add_impasse_operator_node",
   "layout_add_production_file_node",
   "layout_add_folder_node",
+  "layout_promote_operator_to_high_level_node",
   "agent_runtime_connect",
   "agent_runtime_disconnect",
   "agent_runtime_get_status",

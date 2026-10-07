@@ -9,6 +9,7 @@ import { DatamapOperations } from '../datamap/datamapOperations.js';
 import { DatamapUsageAnalyzer, StaleDatamapItem } from '../datamap/datamapUsage.js';
 import { SoarTemplates } from '../layout/soarTemplates.js';
 import { SourceScriptManager } from '../layout/sourceScriptManager.js';
+import { promoteOperatorToHighLevel } from '../layout/operatorPromotion.js';
 import { DatamapValidator, ValidationError } from '../datamap/datamapValidator.js';
 import { SmlArgument, SmlSocketClient } from '../debug/smlSocketClient.js';
 import { generateVertexId } from '../server/idGeneration.js';
@@ -118,6 +119,11 @@ export interface AddLayoutFolderInput {
   projectFile: string;
   parentNodeId: string;
   folderName: string;
+}
+
+export interface PromoteLayoutOperatorInput {
+  projectFile: string;
+  nodeId: string;
 }
 
 export interface DebugConnectInput {
@@ -908,6 +914,52 @@ export class SoarMcpCore {
       parentNodeId: input.parentNodeId,
       fileName: `${input.fileName}.soar`,
       filePath: fullPath,
+    };
+  }
+
+  /**
+   * Promote a plain OPERATOR node to a HIGH_LEVEL_OPERATOR. Delegates to the same
+   * `promoteOperatorToHighLevel` the interactive "add child to operator" flow uses.
+   */
+  async promoteLayoutOperator(input: PromoteLayoutOperatorInput): Promise<{
+    nodeId: string;
+    name: string;
+    alreadyHighLevel: boolean;
+    folderPath?: string;
+    substateDatamapId?: string;
+  }> {
+    const context = await this.loadProjectContext(input.projectFile);
+    const node = context.layoutIndex.get(input.nodeId);
+    if (!node) {
+      throw new Error(`Layout node '${input.nodeId}' not found`);
+    }
+    if (node.type === 'HIGH_LEVEL_OPERATOR') {
+      return {
+        nodeId: node.id,
+        name: node.name,
+        alreadyHighLevel: true,
+        folderPath: this.getNodeFolderPath(context, node.id),
+        substateDatamapId: node.dmId,
+      };
+    }
+
+    const result = await promoteOperatorToHighLevel(context, input.nodeId, {
+      findParentId: (ctx, id) => this.findParentId(ctx, id),
+      getNodeFolderPath: (ctx, id) => this.getNodeFolderPath(ctx, id),
+      resolveFolderAbsolute: (workspace, relative) =>
+        this.resolveFolderAbsolute(workspace, relative),
+      generateNodeId: () => this.generateLayoutNodeId(context),
+      saveProject: ctx => this.loader.saveProject(ctx),
+    });
+    if (!result.ok) {
+      throw new Error(result.error);
+    }
+    return {
+      nodeId: result.node.id,
+      name: result.node.name,
+      alreadyHighLevel: false,
+      folderPath: this.getNodeFolderPath(context, result.node.id),
+      substateDatamapId: result.node.dmId,
     };
   }
 
