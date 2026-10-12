@@ -40,6 +40,7 @@ import '../mcp/helpers/print-structured-output.test.js';
 import '../mcp/helpers/promote-operator.test.js';
 import '../debug/soar-process-launcher.test.js';
 import '../debug/working-memory.test.js';
+import '../debug/entry-script.test.js';
 import '../webview/row-ordering.test.js';
 // import '../lsp/orphaned-files/helpers/orphaned-files.test';
 import '../lsp/datamap/helpers/datamap-integrity.test.js';

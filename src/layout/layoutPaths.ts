@@ -42,3 +42,28 @@ export function buildLayoutPathIndex(project: VisualSoarProject): Map<string, La
   visit(project.layout, '');
   return index;
 }
+
+/**
+ * Absolute path of the agent's entry script (`_firstload.soar`) as placed by the layout tree.
+ * It usually sits in the root folder *below* the `.vsa.json` (`<agent>.vsa.json` next to
+ * `<agent>/_firstload.soar`), so it cannot be derived from the project file's directory.
+ * Returns undefined when the layout has no such file.
+ */
+export function findEntryScript(
+  project: VisualSoarProject,
+  projectDir: string
+): string | undefined {
+  const index = buildLayoutPathIndex(project);
+  const stack: LayoutNode[] = [project.layout];
+  while (stack.length > 0) {
+    const node = stack.pop()!;
+    const file = index.get(node.id)?.file;
+    if (file && path.basename(file).toLowerCase() === '_firstload.soar') {
+      return path.join(projectDir, file);
+    }
+    if (hasChildren(node) && node.children) {
+      stack.push(...node.children);
+    }
+  }
+  return undefined;
+}

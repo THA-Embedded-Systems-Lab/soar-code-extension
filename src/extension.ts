@@ -1,6 +1,8 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
 import * as fs from 'fs';
+import { ProjectLoader } from './server/projectLoader.js';
+import { findEntryScript } from './layout/layoutPaths.js';
 import { WorkingMemoryPanel } from './debug/workingMemoryPanel.js';
 import { DEFAULT_SOAR_PORT, platformSettingSuffix } from './debug/soarProcessLauncher.js';
 import * as lspClient from './client/lspClient.js';
@@ -104,12 +106,24 @@ export async function activate(context: vscode.ExtensionContext) {
         projectManager.getActiveProject() ?? (await projectManager.showProjectSelector());
       let sourceFile: string | undefined;
       if (active) {
-        const candidate = path.join(path.dirname(active.projectFile), '_firstload.soar');
-        if (fs.existsSync(candidate)) {
-          sourceFile = candidate;
-        } else {
+        const projectDir = path.dirname(active.projectFile);
+        try {
+          const loaded = await new ProjectLoader().loadProject(active.projectFile);
+          sourceFile = findEntryScript(loaded.project, projectDir);
+        } catch (error) {
+          console.error('Failed to load project for entry script lookup:', error);
+        }
+        // Fallback for projects whose layout has no _firstload.soar entry.
+        const sibling = path.join(projectDir, '_firstload.soar');
+        if ((!sourceFile || !fs.existsSync(sourceFile)) && fs.existsSync(sibling)) {
+          sourceFile = sibling;
+        }
+        if (sourceFile && !fs.existsSync(sourceFile)) {
+          sourceFile = undefined;
+        }
+        if (!sourceFile) {
           vscode.window.showWarningMessage(
-            `No _firstload.soar next to ${active.displayName}. Pick the file to source.`
+            `No _firstload.soar found for ${active.displayName}. Pick the file to source.`
           );
         }
       }
