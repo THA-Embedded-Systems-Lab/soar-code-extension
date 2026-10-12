@@ -1,0 +1,98 @@
+import * as assert from 'assert';
+import * as net from 'net';
+import { SoarSmlDebugAdapter } from '../../src/debug/soarSmlDebugAdapter.js';
+
+// Fake kernel: `run` blocks until `stop` arrives (like the real kernel), everything else answers
+// immediately. Mirrors what was observed on a real Soar 9.6 kernel.
+function startBlockingKernel(): Promise<{ server: net.Server; port: number }> {
+  return new Promise(resolve => {
+    let pendingRun: ((xml: string) => void) | undefined;
+    const server = net.createServer(socket => {
+      let buffer = Buffer.alloc(0);
+      const send = (xml: string) => {
+        const payload = Buffer.from(xml, 'utf8');
+        const prefix = Buffer.alloc(4);
+        prefix.writeUInt32BE(payload.length, 0);
+        socket.write(Buffer.concat([prefix, payload]));
+      };
+      socket.on('data', (chunk: Buffer) => {
+        buffer = Buffer.concat([buffer, chunk]);
+        while (buffer.length >= 4) {
+          const length = buffer.readUInt32BE(0);
+          if (buffer.length < length + 4) {
+            return;
+          }
+          const xml = buffer.subarray(4, length + 4).toString('utf8');
+          buffer = buffer.subarray(length + 4);
+          const id = /\bid="(\d+)"/.exec(xml)?.[1] ?? '0';
+          const name = /<command name="([^"]+)"/.exec(xml)?.[1] ?? '';
+          const line = /<arg param="line">([^<]*)<\/arg>/.exec(xml)?.[1] ?? '';
+          const reply = (body: string) =>
+            send(`<sml doctype="response" id="${id}" ack="${id}">${body}</sml>`);
+          if (name === 'version') {
+            reply('<result output="raw">fake</result>');
+          } else if (name === 'get_agent_list') {
+            reply('<result output="structured"><name>soar</name></result>');
+          } else if (name === 'cmdline' && line === 'run') {
+            pendingRun = body => reply(body);
+          } else if (name === 'cmdline' && line === 'stop') {
+            reply('<result output="raw"></result>');
+            pendingRun?.('<result output="raw">--&gt; 7 decision cycles executed.</result>');
+            pendingRun = undefined;
+          } else if (name === 'cmdline' && line.startsWith('print')) {
+            reply('<result output="raw">(S1 ^superstate nil)</result>');
+          } else {
+            reply('<result output="raw"></result>');
+          }
+        }
+      });
+    });
+    server.listen(0, '127.0.0.1', () => {
+      resolve({ server, port: (server.address() as net.AddressInfo).port });
+    });
+  });
+}
+
+suite('debug adapter: continue / pause', () => {
+  test('continue returns at once (Pause button), pause stops the run and reports the stop', async () => {
+    const { server, port } = await startBlockingKernel();
+    const adapter = new SoarSmlDebugAdapter();
+    const sent: any[] = [];
+    adapter.onDidSendMessage(m => sent.push(m));
+    const waitFor = async (predicate: () => boolean, what: string) => {
+      const deadline = Date.now() + 3000;
+      while (!predicate()) {
+        if (Date.now() > deadline) {
+          assert.fail(`timed out waiting for ${what}`);
+        }
+        await new Promise(r => setTimeout(r, 10));
+      }
+    };
+    const request = (seq: number, command: string, args: object = {}) =>
+      adapter.handleMessage({ seq, type: 'request', command, arguments: args } as any);
+    const events = (name: string) => sent.filter(m => m.type === 'event' && m.event === name);
+
+    try {
+      request(1, 'initialize');
+      request(2, 'launch', { host: '127.0.0.1', port, agent: 'soar' });
+      await waitFor(() => events('stopped').length === 1, 'initial stop');
+
+      request(3, 'continue', { threadId: 1 });
+      await waitFor(
+        () => sent.some(m => m.type === 'response' && m.request_seq === 3),
+        'continue reply'
+      );
+      assert.strictEqual(events('continued').length, 1);
+      await new Promise(r => setTimeout(r, 150));
+      assert.strictEqual(events('stopped').length, 1, 'no stop while the agent is running');
+
+      request(4, 'pause', { threadId: 1 });
+      await waitFor(() => events('stopped').length === 2, 'stop after pause');
+      assert.ok(sent.some(m => m.type === 'response' && m.request_seq === 4 && m.success));
+      assert.strictEqual(events('stopped')[1].body.reason, 'pause');
+    } finally {
+      adapter.dispose();
+      server.close();
+    }
+  });
+});

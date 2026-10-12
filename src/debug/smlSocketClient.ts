@@ -25,6 +25,7 @@ export interface SmlMessage {
 
 export interface SmlCallOptions {
   readonly output?: 'raw' | 'structured';
+  /** Reply timeout in ms; 0 waits indefinitely (for a blocking `run`). Default 5000. */
   readonly timeoutMs?: number;
 }
 
@@ -168,7 +169,7 @@ function parseSmlMessage(xml: string): SmlMessage {
 interface PendingCall {
   readonly resolve: (value: SmlMessage) => void;
   readonly reject: (reason: unknown) => void;
-  readonly timeout: NodeJS.Timeout;
+  readonly timeout: NodeJS.Timeout | undefined;
 }
 
 export class SmlSocketClient {
@@ -255,10 +256,13 @@ export class SmlSocketClient {
 
     const timeoutMs = options.timeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
     return await new Promise<SmlMessage>((resolve, reject) => {
-      const timeout = setTimeout(() => {
-        this.pendingCalls.delete(requestId);
-        reject(new Error(`Timed out waiting for SML ack=${requestId}`));
-      }, timeoutMs);
+      const timeout =
+        timeoutMs > 0
+          ? setTimeout(() => {
+              this.pendingCalls.delete(requestId);
+              reject(new Error(`Timed out waiting for SML ack=${requestId}`));
+            }, timeoutMs)
+          : undefined;
 
       this.pendingCalls.set(requestId, {
         resolve,

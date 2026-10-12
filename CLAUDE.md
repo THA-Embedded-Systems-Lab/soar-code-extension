@@ -302,7 +302,7 @@ The Soar parser is **Chevrotain-based** (not regex). Three files:
   - applies configurable `printDepth` (`-d`) and `printTree` (`-t`) formatting to Variables and Watch print rendering
   - watch evaluation is frame-context aware (`frameId`→state) and returns stable identifier references when possible
   - watch evaluation is fault-tolerant: retries once on transient post-step failures and returns `<unavailable: ...>` value (success response) instead of DAP error
-  - execution mapping uses `cmdline run` for continue and `cmdline stop` on pause when session is running
+  - continue/pause: `continue` starts the blocking `cmdline run` in the background (`runUntilStopped`, no reply timeout via `timeoutMs: 0`) and answers immediately with a `continued` event, so VS Code swaps Continue for Pause; Pause sends `cmdline stop` over the same socket (the kernel handles it while `run` blocks), then `runUntilStopped` sees `run` return, refreshes state and emits the single `stopped` event (also when the run ends on its own). Covered by `test/debug/continue-pause.test.ts` (fake blocking kernel).
   - `evaluate` forwards Debug Console (`repl` context) input directly as Soar CLI command text and resolves non-REPL expressions in frame context
   - supports custom request `soarSetVariablesDepth` to update Variables depth at runtime and emit `invalidated` for variables
   - debug configuration provider + descriptor factory for debug type `soar-sml`

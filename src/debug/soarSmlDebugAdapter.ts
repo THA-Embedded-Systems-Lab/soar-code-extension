@@ -69,6 +69,9 @@ interface SmlDebugConfiguration extends vscode.DebugConfiguration {
   workingMemoryViews?: string[];
 }
 
+/** `SmlCallOptions.timeoutMs` value for calls that legitimately block (a free-running `run`). */
+const NO_TIMEOUT = 0;
+
 const SOAR_PHASES = ['input', 'propose', 'decision', 'apply', 'output'] as const;
 type SoarPhase = (typeof SOAR_PHASES)[number];
 
@@ -472,16 +475,39 @@ export class SoarSmlDebugAdapter implements vscode.DebugAdapter {
     }
   }
 
+  /**
+   * `run` blocks until the agent stops, so it is started in the background: replying right away
+   * plus the `continued` event is what makes VS Code switch its Continue button to Pause. When the
+   * kernel finally returns (user pause, halt, or the run ending on its own) the stop is reported.
+   */
   private async handleContinue(request: DapRequest<DapContinueArguments>): Promise<void> {
     const agentName = await this.resolveAgentForThread(request.arguments?.threadId);
     this.currentAgent = agentName;
-    await this.runCmdline('run', agentName);
-    this.isRunning = true;
+    if (!this.isRunning) {
+      this.isRunning = true;
+      void this.runUntilStopped(agentName);
+    }
     this.sendResponse(request, { allThreadsContinued: true });
     this.sendEvent('continued', {
       threadId: this.getOrCreateAgentThreadId(agentName),
       allThreadsContinued: true,
     });
+  }
+
+  private async runUntilStopped(agentName: string): Promise<void> {
+    try {
+      await this.runCmdline('run', agentName, NO_TIMEOUT);
+    } catch (error: any) {
+      this.outputChannel.appendLine(`[error] run failed: ${error?.message ?? String(error)}`);
+    }
+    // The kernel is the source of truth: it returned, so the agent is stopped.
+    this.isRunning = false;
+    try {
+      await this.refreshExecutionContext();
+    } catch (error: any) {
+      this.outputChannel.appendLine(`[error] ${error?.message ?? String(error)}`);
+    }
+    this.sendStoppedEvent('pause');
   }
 
   /**
@@ -507,13 +533,15 @@ export class SoarSmlDebugAdapter implements vscode.DebugAdapter {
     this.sendStoppedEvent('step');
   }
 
+  /** While running, Pause only asks the kernel to stop; `runUntilStopped` reports the stop. */
   private async handlePause(request: DapRequest<DapPauseArguments>): Promise<void> {
     this.stepOutCancelled = true;
     const agentName = await this.resolveAgentForThread(request.arguments?.threadId);
     this.currentAgent = agentName;
     if (this.isRunning) {
       await this.runCmdline('stop', agentName);
-      this.isRunning = false;
+      this.sendResponse(request, {});
+      return;
     }
     await this.refreshExecutionContext();
     this.sendResponse(request, {});
@@ -593,7 +621,11 @@ export class SoarSmlDebugAdapter implements vscode.DebugAdapter {
     });
   }
 
-  private async runCmdline(line: string, agentOverride?: string): Promise<string> {
+  private async runCmdline(
+    line: string,
+    agentOverride?: string,
+    timeoutMs?: number
+  ): Promise<string> {
     await this.ensureClient();
     const targetAgent = agentOverride ?? this.currentAgent;
     const args: SmlArgument[] = [
@@ -609,6 +641,7 @@ export class SoarSmlDebugAdapter implements vscode.DebugAdapter {
 
     const response = await this.client!.call('cmdline', args, {
       output: 'raw',
+      timeoutMs,
     });
 
     if (response.errorText) {

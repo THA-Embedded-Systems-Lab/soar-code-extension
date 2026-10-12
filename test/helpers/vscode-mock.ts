@@ -35,6 +35,12 @@
     showInformationMessage: async () => undefined,
     showWarningMessage: async () => undefined,
     showErrorMessage: async () => undefined,
+    createOutputChannel: () => ({
+      appendLine: () => undefined,
+      append: () => undefined,
+      show: () => undefined,
+      dispose: () => undefined,
+    }),
   },
   workspace: {
     // Overridable per test via (vscode as any).workspace.__config
