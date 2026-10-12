@@ -177,6 +177,7 @@ export class SoarSmlDebugAdapter implements vscode.DebugAdapter {
   private readonly stateSnapshots = new Map<string, StateSnapshot>();
   /** Incremented on every stop; lets working memory views tell "agent ran" from "re-read". */
   private stopSeq = 0;
+  private stepOutCancelled = false;
   private readonly goalStacksByAgent = new Map<string, readonly string[]>();
 
   public readonly onDidSendMessage = this.emitter.event;
@@ -427,6 +428,23 @@ export class SoarSmlDebugAdapter implements vscode.DebugAdapter {
     });
   }
 
+  private async stepOutOfSubstate(agent: string): Promise<void> {
+    const MAX_CYCLES = 1000;
+    const stackDepth = (await this.getGoalStackForAgent(agent)).length;
+    this.stepOutCancelled = false;
+    if (stackDepth <= 1) {
+      await this.runCmdline('run -d 1', agent);
+      return;
+    }
+    for (let i = 0; i < MAX_CYCLES && !this.stepOutCancelled; i++) {
+      await this.runCmdline('run -d 1', agent);
+      this.clearExecutionSnapshots();
+      if ((await this.getGoalStackForAgent(agent)).length < stackDepth) {
+        return;
+      }
+    }
+  }
+
   private async handleContinue(request: DapRequest<DapContinueArguments>): Promise<void> {
     const agentName = await this.resolveAgentForThread(request.arguments?.threadId);
     this.currentAgent = agentName;
@@ -439,8 +457,23 @@ export class SoarSmlDebugAdapter implements vscode.DebugAdapter {
     });
   }
 
+  /**
+   * DAP step requests → Soar run commands:
+   * - `next` (step over): one decision cycle (`run -d 1`)
+   * - `stepIn`: one phase (`run -p 1`)
+   * - `stepOut`: decision cycles until the current substate is retracted (the bottom goal changes
+   *   back to its superstate). Done as a bounded loop, not `run -g`, which never returns when the
+   *   substate persists. On the top state it is a single decision cycle. Pause cancels it.
+   */
   private async handleSingleStep(request: DapRequest): Promise<void> {
-    await this.runCmdline('step', this.currentAgent);
+    const agent = this.currentAgent;
+    if (request.command === 'stepIn') {
+      await this.runCmdline('run -p 1', agent);
+    } else if (request.command === 'stepOut') {
+      await this.stepOutOfSubstate(agent);
+    } else {
+      await this.runCmdline('run -d 1', agent);
+    }
     this.isRunning = false;
     await this.refreshExecutionContext();
     this.sendResponse(request, {});
@@ -448,6 +481,7 @@ export class SoarSmlDebugAdapter implements vscode.DebugAdapter {
   }
 
   private async handlePause(request: DapRequest<DapPauseArguments>): Promise<void> {
+    this.stepOutCancelled = true;
     const agentName = await this.resolveAgentForThread(request.arguments?.threadId);
     this.currentAgent = agentName;
     if (this.isRunning) {

@@ -302,6 +302,7 @@ The Soar parser is **Chevrotain-based** (not regex). Three files:
   - applies configurable `printDepth` (`-d`) and `printTree` (`-t`) formatting to Variables and Watch print rendering
   - watch evaluation is frame-context aware (`frameId`→state) and returns stable identifier references when possible
   - watch evaluation is fault-tolerant: retries once on transient post-step failures and returns `<unavailable: ...>` value (success response) instead of DAP error
+  - step mapping: `next` → `run -d 1` (one decision cycle), `stepIn` → `run -p 1` (one phase), `stepOut` → bounded loop of `run -d 1` until the bottom goal is retracted (not `run -g`, which hangs while the substate persists; one cycle on the top state; pause cancels it)
   - execution mapping uses `cmdline run` for continue and `cmdline stop` on pause when session is running
   - `evaluate` forwards Debug Console (`repl` context) input directly as Soar CLI command text and resolves non-REPL expressions in frame context
   - supports custom request `soarSetVariablesDepth` to update Variables depth at runtime and emit `invalidated` for variables
