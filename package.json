@@ -677,6 +677,11 @@
             "print <s> -d 3"
           ],
           "description": "print commands opened as live working memory graphs by 'Soar: Start Agent and Debug'."
+        },
+        "soar-dev-tools.workingMemory.showChanges": {
+          "type": "boolean",
+          "default": true,
+          "description": "Mark working memory changes since the previous stop in the live graphs: new elements green, retracted elements red, proposed operators orange."
         }
       }
     }

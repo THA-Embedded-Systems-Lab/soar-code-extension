@@ -16,6 +16,8 @@ export interface Wme {
   /** Value text; an identifier when `valtype === 'id'`. */
   value: string;
   valtype: WmeValueType;
+  /** Preference marker of an acceptable-preference WME (`+`): a proposed operator. */
+  preference?: string;
 }
 
 export interface WorkingMemorySnapshot {
@@ -28,6 +30,8 @@ export interface WorkingMemorySnapshot {
    * where the goal-stack states are not part of the result; defaults to `states`.
    */
   rootIds?: string[];
+  /** Adapter stop counter; changes exactly when the agent has run since the previous snapshot. */
+  stopSeq?: number;
 }
 
 function decodeXml(text: string): string {
@@ -72,6 +76,7 @@ export function parseWmesFromXml(xml: string): Wme[] {
       attr: attrs.attr,
       value: attrs.value ?? '',
       valtype: normalizeType(attrs.valtype),
+      ...(attrs.preference ? { preference: attrs.preference } : {}),
     });
   }
   return wmes;
@@ -134,4 +139,42 @@ export function findRootIds(wmes: Wme[]): string[] {
     roots.push(wmes[0].id);
   }
   return roots;
+}
+
+/**
+ * Identity of a WME across cycles: `<id>::<attr>::<value>`, plus ` +` for the acceptable
+ * (proposal) twin of an `^operator` WME. Deliberately not the timetag, so a WME that is
+ * retracted and re-created with the same content within one cycle is not reported as a change.
+ */
+export function wmeRowId(wme: Pick<Wme, 'id' | 'attr' | 'value' | 'preference'>): string {
+  const suffix = wme.preference ? ` ${wme.preference}` : '';
+  return `${wme.id}::${wme.attr}::${wme.value}${suffix}`;
+}
+
+export interface WmeDiff {
+  /** Current WMEs plus the retracted ones (so the view can still show them in red). */
+  wmes: Wme[];
+  added: Set<string>;
+  removed: Set<string>;
+}
+
+/** Compares two snapshots' WMEs by content (`wmeRowId`). */
+export function diffWmes(previous: readonly Wme[], current: readonly Wme[]): WmeDiff {
+  const prevIds = new Map(previous.map(w => [wmeRowId(w), w]));
+  const currIds = new Set(current.map(wmeRowId));
+  const added = new Set<string>();
+  for (const id of currIds) {
+    if (!prevIds.has(id)) {
+      added.add(id);
+    }
+  }
+  const removed = new Set<string>();
+  const gone: Wme[] = [];
+  for (const [id, wme] of prevIds) {
+    if (!currIds.has(id)) {
+      removed.add(id);
+      gone.push(wme);
+    }
+  }
+  return { wmes: [...current, ...gone], added, removed };
 }

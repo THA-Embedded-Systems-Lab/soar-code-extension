@@ -175,6 +175,8 @@ export class SoarSmlDebugAdapter implements vscode.DebugAdapter {
   private readonly variableRefByObjectKey = new Map<string, number>();
   private readonly variableContextByRef = new Map<number, VariableReferenceContext>();
   private readonly stateSnapshots = new Map<string, StateSnapshot>();
+  /** Incremented on every stop; lets working memory views tell "agent ran" from "re-read". */
+  private stopSeq = 0;
   private readonly goalStacksByAgent = new Map<string, readonly string[]>();
 
   public readonly onDidSendMessage = this.emitter.event;
@@ -616,7 +618,7 @@ export class SoarSmlDebugAdapter implements vscode.DebugAdapter {
     if (lineCount > 0) {
       rootIds = findRootIds(mergeWmes(...lineLists));
     }
-    return { agent, states, wmes, rootIds };
+    return { agent, states, wmes, rootIds, stopSeq: this.stopSeq };
   }
 
   private async ensureClient(): Promise<void> {
@@ -1021,6 +1023,7 @@ export class SoarSmlDebugAdapter implements vscode.DebugAdapter {
   }
 
   private sendStoppedEvent(reason: 'entry' | 'step' | 'pause'): void {
+    this.stopSeq++;
     const threadId = this.getOrCreateAgentThreadId(this.currentAgent);
     this.sendEvent('stopped', {
       reason,

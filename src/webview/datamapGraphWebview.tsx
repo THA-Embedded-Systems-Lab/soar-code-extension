@@ -41,6 +41,9 @@ const CHAR_WIDTH = 7.4;
 
 // Concrete color: SVG marker fills can't use CSS variables.
 const SELECTED_EDGE_COLOR = '#3794ff';
+const WM_ADDED_COLOR = '#22c55e';
+const WM_REMOVED_COLOR = '#ef4444';
+const WM_PROPOSAL_COLOR = '#f97316';
 
 const KIND_LABELS: [GraphNodeKind, string][] = [
   ['state', 'State'],
@@ -150,7 +153,7 @@ function AttrRow({ vertexId, row, ui }: { vertexId: string; row: GraphRow; ui: R
   const usageClass = status ? ` usage-${status}` : '';
   return (
     <div
-      className={`attr-row nodrag${row.id === ui.selectedRowId ? ' selected' : ''}${usageClass}${ruleClass(row, ui.rule)}${searchClass(row, ui.search)}`}
+      className={`attr-row nodrag${row.id === ui.selectedRowId ? ' selected' : ''}${usageClass}${row.change ? ` wm-${row.change}` : ''}${row.proposal ? ' wm-proposal' : ''}${ruleClass(row, ui.rule)}${searchClass(row, ui.search)}`}
       title={rowTooltip(row)}
       onClick={() => ui.onSelectRow(row)}
     >
@@ -219,7 +222,7 @@ function VertexNodeView({ data }: NodeProps<VertexFlowNode>) {
   const { node, ui } = data;
   return (
     <div
-      className={`vertex-node kind-${node.kind}${ui.search.active && !ui.search.nodeIds.has(node.id) ? ' search-dim' : ''}`}
+      className={`vertex-node kind-${node.kind}${node.change ? ` wm-node-${node.change}` : ''}${ui.search.active && !ui.search.nodeIds.has(node.id) ? ' search-dim' : ''}`}
     >
       <div
         title={node.comment}
@@ -941,7 +944,19 @@ function GraphCanvas({ graph, usage }: { graph: DatamapGraph; usage: GraphUsage 
     });
     const flowEdges: Edge[] = visibleEdges.map(e => {
       const selected = e.id === selectedRowId;
-      const color = e.kind === 'substate' ? '#a855f7' : selected ? SELECTED_EDGE_COLOR : '#888888';
+      const changeColor = e.proposal
+        ? WM_PROPOSAL_COLOR
+        : e.change === 'added'
+          ? WM_ADDED_COLOR
+          : e.change === 'removed'
+            ? WM_REMOVED_COLOR
+            : undefined;
+      const color =
+        e.kind === 'substate'
+          ? '#a855f7'
+          : selected
+            ? SELECTED_EDGE_COLOR
+            : (changeColor ?? '#888888');
       return {
         id: e.id,
         source: e.source,
@@ -954,8 +969,13 @@ function GraphCanvas({ graph, usage }: { graph: DatamapGraph; usage: GraphUsage 
         markerEnd: { type: MarkerType.ArrowClosed, color },
         style: {
           stroke: color,
-          strokeWidth: selected ? 3 : e.kind === 'substate' ? 2.5 : 1.5,
-          strokeDasharray: e.kind === 'link' ? '6 4' : e.kind === 'substate' ? '2 4' : undefined,
+          strokeWidth: selected ? 3 : e.kind === 'substate' || changeColor ? 2.5 : 1.5,
+          strokeDasharray:
+            e.change === 'removed' || e.kind === 'link'
+              ? '6 4'
+              : e.kind === 'substate'
+                ? '2 4'
+                : undefined,
         },
       };
     });
@@ -1050,6 +1070,12 @@ function GraphCanvas({ graph, usage }: { graph: DatamapGraph; usage: GraphUsage 
             </option>
           ))}
         </select>
+        {graph.changes && (
+          <span className="wm-changes" title="Working memory changes since the previous stop">
+            <span className="wm-added-count">+{graph.changes.added}</span>{' '}
+            <span className="wm-removed-count">−{graph.changes.removed}</span>
+          </span>
+        )}
         <div className="legend">
           {KIND_LABELS.map(([kind, label]) => (
             <span key={kind} className={`kind-${kind}`}>
@@ -1057,6 +1083,13 @@ function GraphCanvas({ graph, usage }: { graph: DatamapGraph; usage: GraphUsage 
               {label}
             </span>
           ))}
+          {graph.changes && (
+            <>
+              <span className="wm-key wm-added">new</span>
+              <span className="wm-key wm-removed">retracted</span>
+              <span className="wm-key wm-proposal">proposed</span>
+            </>
+          )}
           {showUsage && (
             <>
               <span className="usage-key usage-tested-not-created">tested, never created</span>

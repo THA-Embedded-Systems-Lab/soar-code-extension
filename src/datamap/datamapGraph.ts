@@ -40,7 +40,14 @@ export interface GraphRow {
   targetId?: string;
   /** Kind of the row's graph edge; set exactly when `targetId` is. */
   edgeKind?: GraphEdgeKind;
+  /** Live working memory: how the WME changed since the previous stop. */
+  change?: WmChange;
+  /** Live working memory: acceptable-preference WME, i.e. a proposed operator. */
+  proposal?: boolean;
 }
+
+/** Live working memory change marker (`added` = new since the previous stop, `removed` = retracted). */
+export type WmChange = 'added' | 'removed';
 
 /** Something the user can jump to from a vertex: a source file or a folder. */
 export interface GraphTarget {
@@ -60,6 +67,8 @@ export interface GraphNode {
   rows: GraphRow[];
   /** Live working memory: identifier whose contents were not fetched (depth limit); the webview offers "reveal". */
   canReveal?: boolean;
+  /** Live working memory: every WME of this identifier is new / retracted. */
+  change?: WmChange;
   /** Files/folders associated with this vertex through the layout tree (operators, substates). */
   targets: GraphTarget[];
 }
@@ -75,6 +84,8 @@ export interface GraphEdge {
    * high-level operator → its disconnected substate datamap root.
    */
   kind: GraphEdgeKind;
+  change?: WmChange;
+  proposal?: boolean;
 }
 
 export interface DatamapGraph {
@@ -83,6 +94,8 @@ export interface DatamapGraph {
   edges: GraphEdge[];
   /** Set for non-editable graphs (live working memory): the webview hides edit controls. */
   readOnly?: boolean;
+  /** Live working memory with change tracking on: counts shown in the toolbar. */
+  changes?: { added: number; removed: number };
 }
 
 const MAX_ENUM_PREVIEW = 4;

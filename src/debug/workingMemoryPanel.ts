@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { WorkingMemorySnapshot } from './workingMemory.js';
+import { diffWmes, Wme, WmeDiff, WorkingMemorySnapshot } from './workingMemory.js';
 import { buildWorkingMemoryGraph } from './workingMemoryGraph.js';
 
 const NO_SESSION_MESSAGE =
@@ -42,6 +42,12 @@ export class WorkingMemoryPanel {
   private refreshToken = 0;
   private readonly revealed = new Set<string>();
   private revealedSessionId: string | undefined;
+  /** WMEs at the stop before `currentWmes`; the baseline for change marks. */
+  private previousWmes: Wme[] | undefined;
+  private currentWmes: Wme[] | undefined;
+  private currentStopSeq: number | undefined;
+  /** Identifies what is being read (session, depth, reveals); a change resets the baseline. */
+  private readKey = '';
 
   /** The goal-stack graph. */
   static showMain(extensionUri: vscode.Uri): WorkingMemoryPanel {
@@ -110,7 +116,12 @@ export class WorkingMemoryPanel {
           void this.refresh();
         }
       }),
-      vscode.debug.onDidChangeActiveDebugSession(() => void this.refresh())
+      vscode.debug.onDidChangeActiveDebugSession(() => void this.refresh()),
+      vscode.workspace.onDidChangeConfiguration(e => {
+        if (e.affectsConfiguration('soar-dev-tools.workingMemory.showChanges')) {
+          void this.refresh();
+        }
+      })
     );
     panel.onDidDispose(() => this.dispose(), undefined, this.disposables);
   }
@@ -124,6 +135,7 @@ export class WorkingMemoryPanel {
     if (!session || session.type !== 'soar-sml') {
       this.revealed.clear();
       this.revealedSessionId = undefined;
+      this.resetBaseline();
       this.post(null, NO_SESSION_MESSAGE);
       return;
     }
@@ -154,12 +166,55 @@ export class WorkingMemoryPanel {
         );
         return;
       }
-      this.post(buildWorkingMemoryGraph(snapshot, { revealed: this.revealed }));
+      const diff = this.trackChanges(session.id, configuredDepth, snapshot);
+      this.post(
+        buildWorkingMemoryGraph(diff ? { ...snapshot, wmes: diff.wmes } : snapshot, {
+          revealed: this.revealed,
+          diff: diff ?? undefined,
+        })
+      );
     } catch (error: any) {
       if (token === this.refreshToken) {
         this.post(null, `Failed to read working memory: ${error?.message ?? String(error)}`);
       }
     }
+  }
+
+  private resetBaseline(): void {
+    this.previousWmes = undefined;
+    this.currentWmes = undefined;
+    this.currentStopSeq = undefined;
+    this.readKey = '';
+  }
+
+  /**
+   * Advances the baseline when the agent has run since the last read and returns the diff against
+   * the previous stop, or undefined when change marks are off / there is nothing to compare yet.
+   */
+  private trackChanges(
+    sessionId: string,
+    depth: unknown,
+    snapshot: WorkingMemorySnapshot
+  ): WmeDiff | undefined {
+    const key = JSON.stringify([sessionId, depth, [...this.revealed].sort()]);
+    if (key !== this.readKey) {
+      // Different window onto working memory: old WMEs would show up as bogus changes.
+      this.resetBaseline();
+      this.readKey = key;
+    }
+    if (this.currentWmes && snapshot.stopSeq !== this.currentStopSeq) {
+      this.previousWmes = this.currentWmes;
+    }
+    this.currentWmes = snapshot.wmes;
+    this.currentStopSeq = snapshot.stopSeq;
+
+    const enabled = vscode.workspace
+      .getConfiguration('soar-dev-tools')
+      .get<boolean>('workingMemory.showChanges', true);
+    if (!enabled || !this.previousWmes) {
+      return undefined;
+    }
+    return diffWmes(this.previousWmes, snapshot.wmes);
   }
 
   private post(graph: unknown, emptyMessage?: string): void {

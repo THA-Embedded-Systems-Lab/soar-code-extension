@@ -11,7 +11,7 @@ import {
   GraphNodeKind,
   GraphRow,
 } from '../datamap/datamapGraph.js';
-import { Wme, WorkingMemorySnapshot, WmeValueType } from './workingMemory.js';
+import { Wme, WmeValueType, WorkingMemorySnapshot, wmeRowId } from './workingMemory.js';
 
 const VALUE_TYPE: Record<WmeValueType, GraphRow['valueType']> = {
   id: 'SOAR_ID',
@@ -20,14 +20,14 @@ const VALUE_TYPE: Record<WmeValueType, GraphRow['valueType']> = {
   string: 'STRING',
 };
 
-/** Row id: `<id>::<attr>::<value>` — same shape as datamap rows, stable across cycles. */
-export function wmeRowId(wme: Pick<Wme, 'id' | 'attr' | 'value'>): string {
-  return `${wme.id}::${wme.attr}::${wme.value}`;
-}
-
 export interface WorkingMemoryGraphOptions {
   /** Identifiers the user already asked to reveal; they never offer the reveal button again. */
   revealed?: ReadonlySet<string>;
+  /**
+   * Row ids (`wmeRowId`) that are new / retracted since the previous stop. The snapshot must
+   * already contain the retracted WMEs (see `diffWmes`). Omit to render without change marks.
+   */
+  diff?: { added: ReadonlySet<string>; removed: ReadonlySet<string> };
 }
 
 export function buildWorkingMemoryGraph(
@@ -92,13 +92,27 @@ export function buildWorkingMemoryGraph(
       }
       rowIds.add(rowId);
       const isId = wme.valtype === 'id';
+
+      const change = options.diff?.removed.has(rowId)
+        ? 'removed'
+        : options.diff?.added.has(rowId)
+          ? 'added'
+          : undefined;
+      // A retracted proposal is shown as retracted (red), not as an active proposal.
+      const proposal = wme.preference === '+' && change !== 'removed';
       const row: GraphRow = {
         id: rowId,
         name: wme.attr,
         valueType: VALUE_TYPE[wme.valtype],
         toId: wme.value,
-        valueLabel: isId ? '' : wme.value,
+        valueLabel: isId ? (wme.preference ?? '') : wme.value,
       };
+      if (change) {
+        row.change = change;
+      }
+      if (proposal) {
+        row.proposal = true;
+      }
       if (isId) {
         const firstVisit = !seen.has(wme.value);
         row.targetId = wme.value;
@@ -108,6 +122,8 @@ export function buildWorkingMemoryGraph(
           source: id,
           target: wme.value,
           kind: row.edgeKind,
+          ...(change ? { change } : {}),
+          ...(proposal ? { proposal: true } : {}),
         });
         enqueue(wme.value);
       }
@@ -124,11 +140,20 @@ export function buildWorkingMemoryGraph(
       targets: [],
     };
     // Reachable only as a value, never printed from: its contents were cut off by the depth limit.
+    if (rows.length > 0 && rows.every(r => r.change === 'removed')) {
+      node.change = 'removed';
+    } else if (rows.length > 0 && rows.every(r => r.change === 'added')) {
+      node.change = 'added';
+    }
     if (rows.length === 0 && !bySource.has(id) && !options.revealed?.has(id)) {
       node.canReveal = true;
     }
     nodes.push(node);
   }
 
-  return { rootId, nodes, edges, readOnly: true };
+  const graph: DatamapGraph = { rootId, nodes, edges, readOnly: true };
+  if (options.diff) {
+    graph.changes = { added: options.diff.added.size, removed: options.diff.removed.size };
+  }
+  return graph;
 }

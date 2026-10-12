@@ -581,3 +581,47 @@ body {
   padding: 1px 4px;
   opacity: 1;
 }
+
+/* Live working memory change marks (diff against the previous stop) */
+.attr-row.wm-added {
+  background: rgba(34, 197, 94, 0.18);
+  box-shadow: inset 3px 0 0 #22c55e;
+}
+.attr-row.wm-removed {
+  background: rgba(239, 68, 68, 0.18);
+  box-shadow: inset 3px 0 0 #ef4444;
+  text-decoration: line-through;
+  opacity: 0.85;
+}
+.attr-row.wm-proposal {
+  background: rgba(249, 115, 22, 0.2);
+  box-shadow: inset 3px 0 0 #f97316;
+}
+.vertex-node.wm-node-added {
+  outline: 2px solid #22c55e;
+}
+.vertex-node.wm-node-removed {
+  outline: 2px dashed #ef4444;
+  opacity: 0.8;
+}
+.wm-changes {
+  font-variant-numeric: tabular-nums;
+}
+.wm-added-count {
+  color: #22c55e;
+}
+.wm-removed-count {
+  color: #ef4444;
+}
+.wm-key {
+  padding-left: 6px;
+}
+.wm-key.wm-added {
+  border-left: 3px solid #22c55e;
+}
+.wm-key.wm-removed {
+  border-left: 3px solid #ef4444;
+}
+.wm-key.wm-proposal {
+  border-left: 3px solid #f97316;
+}

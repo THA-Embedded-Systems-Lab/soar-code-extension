@@ -1,6 +1,8 @@
 import * as assert from 'assert';
 import {
+  diffWmes,
   findRootIds,
+  wmeRowId,
   mergeWmes,
   normalizePrintLine,
   parseWmesFromXml,
@@ -104,5 +106,53 @@ suite('working memory', () => {
     assert.strictEqual(open.nodes.find(n => n.id === 'S1')!.canReveal, undefined);
     const done = buildWorkingMemoryGraph(cut, { revealed: new Set(['O1']) });
     assert.strictEqual(done.nodes.find(n => n.id === 'O1')!.canReveal, undefined);
+  });
+
+  test('parses the acceptable-preference marker of proposed operators', () => {
+    const wmes = parseWmesFromXml(
+      '<wme attr="operator" id="S2" preference="+" tag="32" valtype="id" value="O1"></wme>' +
+        '<wme attr="operator" id="S2" tag="33" valtype="id" value="O1"></wme>'
+    );
+    assert.strictEqual(wmes[0].preference, '+');
+    assert.strictEqual(wmes[1].preference, undefined);
+    assert.notStrictEqual(wmeRowId(wmes[0]), wmeRowId(wmes[1]));
+  });
+
+  test('diffWmes: content-based, keeps retracted WMEs', () => {
+    const wme = (timetag: number, attr: string, value: string) =>
+      ({ timetag, id: 'S1', attr, value, valtype: 'string' }) as const;
+    const prev = [wme(1, 'a', 'x'), wme(2, 'b', 'y')];
+    // `a` re-created with a new timetag: not a change. `b` retracted, `c` new.
+    const curr = [wme(9, 'a', 'x'), wme(10, 'c', 'z')];
+    const diff = diffWmes(prev, curr);
+    assert.deepStrictEqual([...diff.added], ['S1::c::z']);
+    assert.deepStrictEqual([...diff.removed], ['S1::b::y']);
+    assert.strictEqual(diff.wmes.length, 3);
+  });
+
+  test('graph: change marks, proposals and counts', () => {
+    const wmes = parseWmesFromXml(
+      '<wme attr="operator" id="S1" preference="+" tag="5" valtype="id" value="O1"></wme>' +
+        '<wme attr="name" id="O1" tag="6" valtype="string" value="go"></wme>' +
+        '<wme attr="old" id="S1" tag="2" valtype="string" value="v"></wme>'
+    );
+    const diff = {
+      added: new Set(['S1::operator::O1 +', 'O1::name::go']),
+      removed: new Set(['S1::old::v']),
+    };
+    const g = buildWorkingMemoryGraph({ agent: 'soar', states: ['S1'], wmes }, { diff });
+    assert.deepStrictEqual(g.changes, { added: 2, removed: 1 });
+    const s1 = g.nodes.find(n => n.id === 'S1')!;
+    const op = s1.rows.find(r => r.name === 'operator')!;
+    assert.strictEqual(op.proposal, true);
+    assert.strictEqual(op.valueLabel, '+');
+    assert.strictEqual(op.change, 'added');
+    assert.strictEqual(s1.rows.find(r => r.name === 'old')!.change, 'removed');
+    assert.strictEqual(g.edges.find(e => e.id === op.id)!.proposal, true);
+    assert.strictEqual(g.nodes.find(n => n.id === 'O1')!.change, 'added');
+    assert.strictEqual(
+      buildWorkingMemoryGraph({ agent: 'soar', states: ['S1'], wmes }).changes,
+      undefined
+    );
   });
 });
