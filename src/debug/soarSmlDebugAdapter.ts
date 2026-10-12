@@ -1134,11 +1134,11 @@ export class SoarSmlDebugConfigurationProvider
     this.processes.clear();
   }
 
-  /** Executable configured for the current OS (`soar.executablePath.{macos,linux,windows}`). */
+  /** Executable configured for the current OS (`soar-dev-tools.executablePath.{macos,linux,windows}`). */
   public static getConfiguredExecutable(): string {
     const suffix = platformSettingSuffix(process.platform);
     return vscode.workspace
-      .getConfiguration('soar')
+      .getConfiguration('soar-dev-tools')
       .get<string>(`executablePath.${suffix}`, '')
       .trim();
   }
@@ -1160,7 +1160,7 @@ export class SoarSmlDebugConfigurationProvider
       if (!executable) {
         const suffix = platformSettingSuffix(process.platform);
         vscode.window.showErrorMessage(
-          `Soar executable not configured. Set "soar.executablePath.${suffix}" in settings.`
+          `Soar executable not configured. Set "soar-dev-tools.executablePath.${suffix}" in settings.`
         );
         return undefined;
       }

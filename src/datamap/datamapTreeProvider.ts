@@ -168,7 +168,7 @@ export class DatamapTreeProvider implements vscode.TreeDataProvider<DatamapTreeI
    */
   private expandHighLevelOperators(): boolean {
     return vscode.workspace
-      .getConfiguration('soar')
+      .getConfiguration('soar-dev-tools')
       .get<boolean>('datamap.expandHighLevelOperators', false);
   }
 

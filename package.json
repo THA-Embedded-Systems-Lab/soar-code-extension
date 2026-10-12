@@ -123,11 +123,11 @@
               },
               "sourceFile": {
                 "type": "string",
-                "description": "Absolute path of the file to source on start (-s). When set, the extension starts the local Soar installation (see soar.executablePath.*) and connects to it."
+                "description": "Absolute path of the file to source on start (-s). When set, the extension starts the local Soar installation (see soar-dev-tools.executablePath.*) and connects to it."
               },
               "soarExecutable": {
                 "type": "string",
-                "description": "Overrides the soar.executablePath.<os> setting for this configuration."
+                "description": "Overrides the soar-dev-tools.executablePath.<os> setting for this configuration."
               },
               "listen": {
                 "type": "boolean",
@@ -616,12 +616,12 @@
       "type": "object",
       "title": "Soar",
       "properties": {
-        "soar.maxNumberOfProblems": {
+        "soar-dev-tools.maxNumberOfProblems": {
           "type": "number",
           "default": 100,
           "description": "Maximum number of problems to report per file"
         },
-        "soar.trace.server": {
+        "soar-dev-tools.trace.server": {
           "type": "string",
           "enum": [
             "off",
@@ -631,42 +631,42 @@
           "default": "off",
           "description": "Traces the communication between VS Code and the language server"
         },
-        "soar.datamap.expandHighLevelOperators": {
+        "soar-dev-tools.datamap.expandHighLevelOperators": {
           "type": "boolean",
           "default": false,
           "description": "Expand high-level operator substate datamaps inline within the parent datamap tree, so the full datamap is visible without switching the datamap root. When off (default), substates are viewed separately as in VisualSoar."
         },
-        "soar.datamap.checkStaleItems": {
+        "soar-dev-tools.datamap.checkStaleItems": {
           "type": "boolean",
           "default": true,
           "description": "During Check Project, report stale/unused datamap items: attribute edges whose name is never tested or created by any production in any project Soar file. Name-based heuristic; architectural attributes (superstate, io, operator, name, ...) are exempt."
         },
-        "soar.executablePath.macos": {
+        "soar-dev-tools.executablePath.macos": {
           "type": "string",
           "default": "",
           "description": "Absolute path to the Soar CLI executable on macOS (used by 'Soar: Start Agent and Debug'). Example: /usr/local/bin/soar",
           "scope": "machine-overridable"
         },
-        "soar.executablePath.linux": {
+        "soar-dev-tools.executablePath.linux": {
           "type": "string",
           "default": "",
           "description": "Absolute path to the Soar CLI executable on Linux (used by 'Soar: Start Agent and Debug'). Example: /usr/local/bin/soar",
           "scope": "machine-overridable"
         },
-        "soar.executablePath.windows": {
+        "soar-dev-tools.executablePath.windows": {
           "type": "string",
           "default": "",
           "description": "Absolute path to the Soar CLI executable on Windows (used by 'Soar: Start Agent and Debug'). Example: C:\\\\Soar\\\\bin\\\\soar.bat",
           "scope": "machine-overridable"
         },
-        "soar.workingMemory.revealDepth": {
+        "soar-dev-tools.workingMemory.revealDepth": {
           "type": "number",
           "default": 3,
           "minimum": 1,
           "maximum": 100,
           "description": "How many levels the working memory graph expands when you click an identifier's reveal button."
         },
-        "soar.workingMemory.defaultViews": {
+        "soar-dev-tools.workingMemory.defaultViews": {
           "type": "array",
           "items": {
             "type": "string"

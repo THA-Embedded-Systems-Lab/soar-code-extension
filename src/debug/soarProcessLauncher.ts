@@ -22,7 +22,7 @@ export interface SoarLaunchOptions {
 
 export type SoarPlatformKey = 'darwin' | 'linux' | 'win32';
 
-/** Settings key suffix per platform: `soar.executablePath.<suffix>`. */
+/** Settings key suffix per platform: `soar-dev-tools.executablePath.<suffix>`. */
 export function platformSettingSuffix(platform: NodeJS.Platform): 'macos' | 'linux' | 'windows' {
   if (platform === 'darwin') {
     return 'macos';

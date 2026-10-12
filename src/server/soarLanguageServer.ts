@@ -163,7 +163,7 @@ connection.onNotification('soar/projectChanged', async (params: { projectFile: s
 // Configuration changes
 connection.onDidChangeConfiguration(change => {
   if (change.settings) {
-    globalSettings = <SoarSettings>(change.settings.soar || defaultSettings);
+    globalSettings = <SoarSettings>(change.settings['soar-dev-tools'] || defaultSettings);
   } else {
     globalSettings = defaultSettings;
   }

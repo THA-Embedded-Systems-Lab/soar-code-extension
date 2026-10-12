@@ -86,13 +86,13 @@ export async function activate(context: vscode.ExtensionContext) {
       if (!executable) {
         const suffix = platformSettingSuffix(process.platform);
         const choice = await vscode.window.showErrorMessage(
-          `Soar executable not configured for this OS ("soar.executablePath.${suffix}").`,
+          `Soar executable not configured for this OS ("soar-dev-tools.executablePath.${suffix}").`,
           'Open Settings'
         );
         if (choice === 'Open Settings') {
           await vscode.commands.executeCommand(
             'workbench.action.openSettings',
-            `soar.executablePath.${suffix}`
+            `soar-dev-tools.executablePath.${suffix}`
           );
         }
         return;
@@ -134,7 +134,7 @@ export async function activate(context: vscode.ExtensionContext) {
         port: DEFAULT_SOAR_PORT,
         listen: true,
         workingMemoryViews: vscode.workspace
-          .getConfiguration('soar')
+          .getConfiguration('soar-dev-tools')
           .get<string[]>('workingMemory.defaultViews', []),
       });
     })
@@ -388,7 +388,7 @@ export async function activate(context: vscode.ExtensionContext) {
   // Refresh the datamap tree when the inline substate-expansion setting changes
   context.subscriptions.push(
     vscode.workspace.onDidChangeConfiguration(e => {
-      if (e.affectsConfiguration('soar.datamap.expandHighLevelOperators')) {
+      if (e.affectsConfiguration('soar-dev-tools.datamap.expandHighLevelOperators')) {
         datamapProvider.refresh();
       }
     })
@@ -1355,7 +1355,7 @@ async function ensureOperatorAugmentationIndex(
  *  - `stale`: datamap attributes never tested and never created
  *  - `testedNotCreated`: datamap attributes tested by a condition but created
  *    by no action anywhere (those conditions can never match)
- * Gated by the `soar.datamap.checkStaleItems` setting (default on).
+ * Gated by the `soar-dev-tools.datamap.checkStaleItems` setting (default on).
  * Returns empty arrays when disabled or on any parse/IO failure.
  */
 async function runStaleDatamapCheck(
@@ -1366,7 +1366,7 @@ async function runStaleDatamapCheck(
 }> {
   const empty = { stale: [], testedNotCreated: [] };
   const enabled = vscode.workspace
-    .getConfiguration('soar')
+    .getConfiguration('soar-dev-tools')
     .get<boolean>('datamap.checkStaleItems', true);
   if (!enabled) {
     return empty;

@@ -134,7 +134,7 @@ export class WorkingMemoryPanel {
     }
     const configuredDepth = session.configuration?.workingMemoryDepth;
     const revealDepth = vscode.workspace
-      .getConfiguration('soar')
+      .getConfiguration('soar-dev-tools')
       .get<number>('workingMemory.revealDepth', 3);
     try {
       const snapshot = (await session.customRequest('soarWorkingMemory', {

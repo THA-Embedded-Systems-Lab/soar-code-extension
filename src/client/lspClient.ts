@@ -41,6 +41,8 @@ export async function activate(context: ExtensionContext): Promise<void> {
     // Register the server for Soar documents
     documentSelector: [{ scheme: 'file', language: 'soar' }],
     synchronize: {
+      // Pushes `soar-dev-tools.*` settings (e.g. maxNumberOfProblems) to the server
+      configurationSection: 'soar-dev-tools',
       // Notify the server about file changes to .soar and project files
       fileEvents: workspace.createFileSystemWatcher('**/*.{soar,vsa.json,vsproj,soarproj}'),
     },

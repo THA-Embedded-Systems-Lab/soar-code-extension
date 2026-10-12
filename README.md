@@ -369,8 +369,8 @@ See [doc/ARCHITECTURE.md](doc/ARCHITECTURE.md) for detailed system design.
 
 ```json
 {
-  "soar.maxNumberOfProblems": 100,
-  "soar.trace.server": "off" // or "messages", "verbose"
+  "soar-dev-tools.maxNumberOfProblems": 100,
+  "soar-dev-tools.trace.server": "off" // or "messages", "verbose"
 }
 ```
 
