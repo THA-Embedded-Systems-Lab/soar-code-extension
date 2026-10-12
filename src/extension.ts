@@ -164,6 +164,31 @@ export async function activate(context: vscode.ExtensionContext) {
   });
   context.subscriptions.push(stopPhaseTreeView);
 
+  // Tree items cannot carry a background, so the active phase is also selected: VS Code paints
+  // the selection row, which makes the current phase stand out in the panel.
+  const highlightActivePhase = (): void => {
+    void Promise.resolve(
+      stopPhaseTreeView.reveal(stopPhaseProvider.itemFor(stopPhaseProvider.getSelectedPhase()), {
+        select: true,
+        focus: false,
+      })
+    ).catch(() => undefined);
+  };
+  context.subscriptions.push(stopPhaseProvider.onDidChangeTreeData(() => highlightActivePhase()));
+  context.subscriptions.push(
+    stopPhaseTreeView.onDidChangeVisibility(e => {
+      if (e.visible) {
+        highlightActivePhase();
+      }
+    }),
+    // Re-read the kernel's stop phase on every stop (it can be changed from the debug console).
+    vscode.debug.onDidReceiveDebugSessionCustomEvent(event => {
+      if (event.session.type === 'soar-sml' && event.event === 'soarWorkingMemoryChanged') {
+        void syncStopPhaseFromDebugSession();
+      }
+    })
+  );
+
   const syncStopPhaseFromDebugSession = async (): Promise<void> => {
     const session = vscode.debug.activeDebugSession;
     if (!session || session.type !== 'soar-sml') {

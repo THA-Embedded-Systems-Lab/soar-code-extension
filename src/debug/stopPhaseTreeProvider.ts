@@ -24,10 +24,12 @@ export class StopPhaseTreeItem extends vscode.TreeItem {
   ) {
     super(phase, vscode.TreeItemCollapsibleState.None);
 
+    // Stable id: lets TreeView.reveal() find the item again after a refresh.
+    this.id = phase;
     this.contextValue = 'stop-phase-item';
-    this.description = isSelected ? 'active' : undefined;
+    this.description = isSelected ? '● current' : undefined;
     this.iconPath = isSelected
-      ? new vscode.ThemeIcon('check', new vscode.ThemeColor('charts.green'))
+      ? new vscode.ThemeIcon('debug-stackframe', new vscode.ThemeColor('charts.yellow'))
       : new vscode.ThemeIcon('circle-outline');
     this.command = {
       command: 'soar.setStopPhase',
@@ -57,6 +59,15 @@ export class StopPhaseTreeProvider implements vscode.TreeDataProvider<StopPhaseT
   public setSelectedPhase(phase: StopPhase): void {
     this.selectedPhase = phase;
     this.refresh();
+  }
+
+  /** Flat list; required so the active phase can be revealed (selected) in the tree view. */
+  public getParent(): undefined {
+    return undefined;
+  }
+
+  public itemFor(phase: StopPhase): StopPhaseTreeItem {
+    return new StopPhaseTreeItem(phase, phase === this.selectedPhase);
   }
 
   public getTreeItem(element: StopPhaseTreeItem): vscode.TreeItem {

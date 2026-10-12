@@ -323,6 +323,7 @@ The Soar parser is **Chevrotain-based** (not regex). Three files:
   - sidebar tree data provider for stop-phase selection with phases `input`, `propose`, `decision`, `apply`, `output`
   - defaults selection to `apply` (Soar default stop-before phase)
   - parses status output from `soar stop-phase` (`Stop before <phase>`) for UI synchronization
+  - the active phase is marked with a `● current` description and a yellow stack-frame icon, and is also selected (`TreeView.reveal`, `highlightActivePhase` in `src/extension.ts`) so VS Code paints the row background; re-synced from `soar stop-phase` on every stop (custom event `soarWorkingMemoryChanged`)
   - tracks selected phase in-view and executes `soar.setStopPhase` command from tree items
 
 ### MCP / LLM integration
