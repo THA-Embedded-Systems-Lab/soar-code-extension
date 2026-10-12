@@ -32,6 +32,8 @@ export interface WorkingMemorySnapshot {
   rootIds?: string[];
   /** Adapter stop counter; changes exactly when the agent has run since the previous snapshot. */
   stopSeq?: number;
+  /** Changes when the agent is re-initialized (`init-soar`): timetags, ids and baselines are void. */
+  epoch?: number;
 }
 
 function decodeXml(text: string): string {

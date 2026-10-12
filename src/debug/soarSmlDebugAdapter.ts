@@ -204,6 +204,9 @@ export class SoarSmlDebugAdapter implements vscode.DebugAdapter {
   /** Phase the agent is in / about to execute, from the kernel's phase events. */
   private currentPhase: SoarPhase | undefined;
   private stepOutCancelled = false;
+  /** Incremented when the agent is re-initialized; views drop everything they cached about the old run. */
+  private epoch = 0;
+  private reinitWaiters: Array<() => void> = [];
   private phaseEventTimer: NodeJS.Timeout | undefined;
   private unsubscribeCalls: (() => void) | undefined;
   private readonly goalStacksByAgent = new Map<string, readonly string[]>();
@@ -234,6 +237,7 @@ export class SoarSmlDebugAdapter implements vscode.DebugAdapter {
             supportsEvaluateForHovers: true,
             supportsInvalidatedEvent: true,
             supportsStepBack: false,
+            supportsRestartRequest: true,
             supportsSetVariable: false,
           });
           this.sendEvent('initialized');
@@ -287,6 +291,9 @@ export class SoarSmlDebugAdapter implements vscode.DebugAdapter {
           return;
         case 'soarSetVariablesDepth':
           this.handleSetVariablesDepth(request as DapRequest<DapSetVariablesDepthArguments>);
+          return;
+        case 'restart':
+          await this.handleRestart(request);
           return;
         case 'disconnect':
           this.handleDisconnect(request);
@@ -588,6 +595,30 @@ export class SoarSmlDebugAdapter implements vscode.DebugAdapter {
     });
   }
 
+  /**
+   * The debug toolbar's restart button. The kernel keeps running, so restarting the debug session
+   * (disconnect + relaunch) would just drop the connection: map it to `init-soar` instead.
+   */
+  private async handleRestart(request: DapRequest): Promise<void> {
+    this.stepOutCancelled = true;
+    if (this.isRunning) {
+      await this.runCmdline('stop', this.currentAgent);
+    }
+    const reinitialized = new Promise<boolean>(resolve => {
+      const timer = setTimeout(() => resolve(false), 1500);
+      this.reinitWaiters.push(() => {
+        clearTimeout(timer);
+        resolve(true);
+      });
+    });
+    await this.runCmdline('init-soar', this.currentAgent);
+    this.sendResponse(request, {});
+    if (!(await reinitialized)) {
+      // The kernel did not report the reinitialization (event unavailable): do it ourselves.
+      await this.onAgentReinitialized();
+    }
+  }
+
   private handleDisconnect(request: DapRequest): void {
     this.unsubscribeCalls?.();
     if (this.phaseEventTimer) {
@@ -659,6 +690,10 @@ export class SoarSmlDebugAdapter implements vscode.DebugAdapter {
   private async subscribeToPhaseEvents(freshAgent: boolean): Promise<void> {
     this.currentPhase = freshAgent ? 'input' : undefined;
     this.unsubscribeCalls = this.client!.onIncomingCall(message => {
+      if (/<arg param="eventid">after-agent-reinitialized</.test(message.rawXml)) {
+        void this.onAgentReinitialized();
+        return;
+      }
       const phase = parsePhaseEvent(message.rawXml);
       if (phase) {
         this.currentPhase = phase;
@@ -680,7 +715,40 @@ export class SoarSmlDebugAdapter implements vscode.DebugAdapter {
         }
       }
     }
+    try {
+      await this.client!.call('register_for_event', [
+        { param: 'agent', value: this.currentAgent },
+        { param: 'eventid', value: 'after-agent-reinitialized' },
+      ]);
+    } catch (error: any) {
+      this.outputChannel.appendLine(`[warn] reinitialize event: ${error?.message}`);
+    }
     this.sendEvent('soarPhaseChanged', { phase: this.currentPhase });
+  }
+
+  /**
+   * `init-soar` (restart button, debug console, or any CLI) wipes working memory and resets the
+   * agent to the start of the input phase without any phase event, so everything derived from
+   * the old run is stale: goal stack, phase marker, working-memory views and their baselines.
+   */
+  private async onAgentReinitialized(): Promise<void> {
+    this.epoch++;
+    this.currentPhase = 'input';
+    for (const waiter of this.reinitWaiters.splice(0)) {
+      waiter();
+    }
+    try {
+      await this.refreshExecutionContext();
+    } catch (error: any) {
+      this.outputChannel.appendLine(`[error] ${error?.message ?? String(error)}`);
+    }
+    if (this.isRunning) {
+      // Mid-run: the run's own completion reports the stop; just refresh the views.
+      this.sendEvent('soarPhaseChanged', { phase: this.currentPhase });
+      this.sendEvent('soarWorkingMemoryChanged', { reason: 'init' });
+    } else {
+      this.sendStoppedEvent('entry');
+    }
   }
 
   /** Coalesces phase events: a long `run` fires thousands, the UI only needs ~10 updates/s. */
@@ -759,7 +827,7 @@ export class SoarSmlDebugAdapter implements vscode.DebugAdapter {
     if (lineCount > 0) {
       rootIds = findRootIds(mergeWmes(...lineLists));
     }
-    return { agent, states, wmes, rootIds, stopSeq: this.stopSeq };
+    return { agent, states, wmes, rootIds, stopSeq: this.stopSeq, epoch: this.epoch };
   }
 
   private async ensureClient(): Promise<void> {

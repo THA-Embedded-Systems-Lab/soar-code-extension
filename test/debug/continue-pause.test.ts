@@ -39,6 +39,13 @@ function startBlockingKernel(): Promise<{ server: net.Server; port: number }> {
             reply('<result output="raw"></result>');
             pendingRun?.('<result output="raw">--&gt; 7 decision cycles executed.</result>');
             pendingRun = undefined;
+          } else if (name === 'cmdline' && line === 'init-soar') {
+            reply('<result output="raw">Agent reinitialized.</result>');
+            // Like the real kernel: announce the reinitialization to registered clients.
+            send(
+              '<sml doctype="call" id="900"><command name="event"><arg param="agent">soar</arg>' +
+                '<arg param="eventid">after-agent-reinitialized</arg></command></sml>'
+            );
           } else if (name === 'cmdline' && line.startsWith('print')) {
             reply('<result output="raw">(S1 ^superstate nil)</result>');
           } else {
@@ -94,5 +101,72 @@ suite('debug adapter: continue / pause', () => {
       adapter.dispose();
       server.close();
     }
+  });
+
+  async function withAdapter(
+    scenario: (ctx: {
+      sent: any[];
+      request: (seq: number, command: string, args?: object) => void;
+      events: (name: string) => any[];
+      waitFor: (predicate: () => boolean, what: string) => Promise<void>;
+    }) => Promise<void>
+  ): Promise<void> {
+    const { server, port } = await startBlockingKernel();
+    const adapter = new SoarSmlDebugAdapter();
+    const sent: any[] = [];
+    adapter.onDidSendMessage(m => sent.push(m));
+    const waitFor = async (predicate: () => boolean, what: string) => {
+      const deadline = Date.now() + 3000;
+      while (!predicate()) {
+        if (Date.now() > deadline) {
+          assert.fail(`timed out waiting for ${what}`);
+        }
+        await new Promise(r => setTimeout(r, 10));
+      }
+    };
+    const request = (seq: number, command: string, args: object = {}) =>
+      adapter.handleMessage({ seq, type: 'request', command, arguments: args } as any);
+    try {
+      request(1, 'initialize');
+      request(2, 'launch', { host: '127.0.0.1', port, agent: 'soar' });
+      await waitFor(
+        () => sent.some(m => m.type === 'event' && m.event === 'stopped'),
+        'initial stop'
+      );
+      await scenario({
+        sent,
+        request,
+        events: name => sent.filter(m => m.type === 'event' && m.event === name),
+        waitFor,
+      });
+    } finally {
+      adapter.dispose();
+      server.close();
+    }
+  }
+
+  test('restart (green arrow) re-initializes the agent instead of disconnecting', async () => {
+    await withAdapter(async ({ sent, request, events, waitFor }) => {
+      const init = sent.find(m => m.type === 'response' && m.command === 'initialize');
+      assert.strictEqual(init.body.supportsRestartRequest, true);
+      request(10, 'restart');
+      await waitFor(
+        () => sent.some(m => m.type === 'response' && m.request_seq === 10),
+        'restart reply'
+      );
+      assert.ok(sent.find(m => m.request_seq === 10).success);
+      await waitFor(() => events('stopped').length === 2, 'stop after init');
+      assert.strictEqual(events('stopped')[1].body.reason, 'entry');
+      const phases = events('soarPhaseChanged');
+      assert.strictEqual(phases[phases.length - 1].body.phase, 'input');
+    });
+  });
+
+  test('init-soar typed in the debug console resyncs the views too', async () => {
+    await withAdapter(async ({ request, events, waitFor }) => {
+      request(10, 'evaluate', { expression: 'init-soar', context: 'repl' });
+      await waitFor(() => events('stopped').length === 2, 'stop after console init');
+      assert.ok(events('soarWorkingMemoryChanged').length >= 2);
+    });
   });
 });

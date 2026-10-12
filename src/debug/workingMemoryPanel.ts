@@ -48,6 +48,7 @@ export class WorkingMemoryPanel {
   private currentStopSeq: number | undefined;
   /** Identifies what is being read (session, depth, reveals); a change resets the baseline. */
   private readKey = '';
+  private epoch: number | undefined;
 
   /** The goal-stack graph. */
   static showMain(extensionUri: vscode.Uri): WorkingMemoryPanel {
@@ -157,6 +158,14 @@ export class WorkingMemoryPanel {
       if (token !== this.refreshToken) {
         return;
       }
+      if (this.epoch !== undefined && snapshot.epoch !== this.epoch && this.revealed.size > 0) {
+        // Re-initialized: identifiers revealed in the previous run are meaningless now.
+        this.revealed.clear();
+        this.epoch = snapshot.epoch;
+        void this.refresh();
+        return;
+      }
+      this.epoch = snapshot.epoch;
       if (snapshot.wmes.length === 0) {
         this.post(
           null,
@@ -196,7 +205,7 @@ export class WorkingMemoryPanel {
     depth: unknown,
     snapshot: WorkingMemorySnapshot
   ): WmeDiff | undefined {
-    const key = JSON.stringify([sessionId, depth, [...this.revealed].sort()]);
+    const key = JSON.stringify([sessionId, depth, snapshot.epoch, [...this.revealed].sort()]);
     if (key !== this.readKey) {
       // Different window onto working memory: old WMEs would show up as bogus changes.
       this.resetBaseline();
