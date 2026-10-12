@@ -170,6 +170,18 @@ function AttrRow({ vertexId, row, ui }: { vertexId: string; row: GraphRow; ui: R
           {row.valueLabel}
         </span>
       )}
+      {row.revealId && (
+        <button
+          className="attr-reveal nodrag"
+          title={`Reveal ${row.revealId} (print its contents)`}
+          onClick={e => {
+            e.stopPropagation();
+            post({ type: 'revealNode', nodeId: row.revealId });
+          }}
+        >
+          ⤵
+        </button>
+      )}
       <span className="attr-actions">
         {editable && (
           <button

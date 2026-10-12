@@ -625,3 +625,17 @@ body {
 .wm-key.wm-proposal {
   border-left: 3px solid #f97316;
 }
+.attr-reveal {
+  margin-left: 4px;
+  padding: 0 4px;
+  border: none;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.75;
+}
+.attr-reveal:hover {
+  opacity: 1;
+  background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.25));
+}

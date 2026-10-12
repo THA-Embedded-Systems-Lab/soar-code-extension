@@ -682,6 +682,11 @@
           "type": "boolean",
           "default": true,
           "description": "Mark working memory changes since the previous stop in the live graphs: new elements green, retracted elements red, proposed operators orange."
+        },
+        "soar-dev-tools.workingMemory.foldEmptyIdentifiers": {
+          "type": "boolean",
+          "default": true,
+          "description": "In the live working memory graphs, show identifiers without known contents (empty ones, or cut off by the depth limit) as the value of their parent's row, with a reveal button, instead of as separate vertices."
         }
       }
     }

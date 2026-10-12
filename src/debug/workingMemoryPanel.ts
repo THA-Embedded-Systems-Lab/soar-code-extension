@@ -119,7 +119,10 @@ export class WorkingMemoryPanel {
       }),
       vscode.debug.onDidChangeActiveDebugSession(() => void this.refresh()),
       vscode.workspace.onDidChangeConfiguration(e => {
-        if (e.affectsConfiguration('soar-dev-tools.workingMemory.showChanges')) {
+        if (
+          e.affectsConfiguration('soar-dev-tools.workingMemory.showChanges') ||
+          e.affectsConfiguration('soar-dev-tools.workingMemory.foldEmptyIdentifiers')
+        ) {
           void this.refresh();
         }
       })
@@ -175,6 +178,9 @@ export class WorkingMemoryPanel {
         );
         return;
       }
+      const foldEmpty = vscode.workspace
+        .getConfiguration('soar-dev-tools')
+        .get<boolean>('workingMemory.foldEmptyIdentifiers', true);
       const diff = this.trackChanges(session.id, configuredDepth, snapshot);
       this.post(
         buildWorkingMemoryGraph(diff ? { ...snapshot, wmes: diff.wmes } : snapshot, {

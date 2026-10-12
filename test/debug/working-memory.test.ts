@@ -101,10 +101,10 @@ suite('working memory', () => {
       states: ['S1'],
       wmes: parseWmesFromXml(XML).filter(w => w.id === 'S1'),
     };
-    const open = buildWorkingMemoryGraph(cut);
+    const open = buildWorkingMemoryGraph(cut, { foldEmpty: false });
     assert.strictEqual(open.nodes.find(n => n.id === 'O1')!.canReveal, true);
     assert.strictEqual(open.nodes.find(n => n.id === 'S1')!.canReveal, undefined);
-    const done = buildWorkingMemoryGraph(cut, { revealed: new Set(['O1']) });
+    const done = buildWorkingMemoryGraph(cut, { foldEmpty: false, revealed: new Set(['O1']) });
     assert.strictEqual(done.nodes.find(n => n.id === 'O1')!.canReveal, undefined);
   });
 
@@ -154,5 +154,40 @@ suite('working memory', () => {
       buildWorkingMemoryGraph({ agent: 'soar', states: ['S1'], wmes }).changes,
       undefined
     );
+  });
+
+  test('graph: identifiers without known contents fold into the parent row', () => {
+    const cut: WorkingMemorySnapshot = {
+      agent: 'soar',
+      states: ['S1'],
+      wmes: parseWmesFromXml(XML).filter(w => w.id === 'S1'),
+    };
+    const g = buildWorkingMemoryGraph(cut);
+    // O1 has no known contents: no node, no edge, but a reveal button on the row.
+    assert.deepStrictEqual(
+      g.nodes.map(n => n.id),
+      ['S1']
+    );
+    const op = g.nodes[0].rows.find(r => r.name === 'operator')!;
+    assert.strictEqual(op.revealId, 'O1');
+    assert.strictEqual(op.targetId, undefined);
+    assert.strictEqual(op.valueLabel, 'O1');
+    assert.strictEqual(
+      g.edges.some(e => e.id === op.id),
+      false
+    );
+    // Self references still get their (link) edge: S1 has contents.
+    assert.ok(g.edges.some(e => e.id === 'S1::top-state::S1'));
+
+    // Revealed but still empty: plain "(empty)" value, no more button.
+    const revealed = buildWorkingMemoryGraph(cut, { revealed: new Set(['O1']) });
+    const row = revealed.nodes[0].rows.find(r => r.name === 'operator')!;
+    assert.strictEqual(row.revealId, undefined);
+    assert.strictEqual(row.valueLabel, 'O1 (empty)');
+
+    // Once its contents are known it becomes a normal node with an edge.
+    const full = buildWorkingMemoryGraph({ ...cut, wmes: parseWmesFromXml(XML) });
+    assert.ok(full.nodes.some(n => n.id === 'O1'));
+    assert.strictEqual(full.nodes[0].rows.find(r => r.name === 'operator')!.revealId, undefined);
   });
 });

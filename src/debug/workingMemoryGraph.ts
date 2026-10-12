@@ -28,6 +28,12 @@ export interface WorkingMemoryGraphOptions {
    * already contain the retracted WMEs (see `diffWmes`). Omit to render without change marks.
    */
   diff?: { added: ReadonlySet<string>; removed: ReadonlySet<string> };
+  /**
+   * Fold identifiers with no known contents (empty ones like `R1`, or ones cut off by the depth
+   * limit) into their parent's row instead of drawing a node each. Unrevealed ones get a reveal
+   * button on the row. Default true.
+   */
+  foldEmpty?: boolean;
 }
 
 export function buildWorkingMemoryGraph(
@@ -47,6 +53,7 @@ export function buildWorkingMemoryGraph(
 
   const stateIndex = new Map(snapshot.states.map((id, i) => [id, i]));
   const seeds = snapshot.rootIds ?? snapshot.states;
+  const foldEmpty = options.foldEmpty ?? true;
   const rootId = seeds[0] ?? '';
 
   const nameOf = (id: string): string | undefined =>
@@ -113,7 +120,16 @@ export function buildWorkingMemoryGraph(
       if (proposal) {
         row.proposal = true;
       }
-      if (isId) {
+      if (isId && foldEmpty && !bySource.has(wme.value) && !seeds.includes(wme.value)) {
+        // No contents known: show the identifier as the row's value, no node/edge.
+        const revealed = options.revealed?.has(wme.value) === true;
+        row.valueLabel = [wme.value, wme.preference, revealed ? '(empty)' : undefined]
+          .filter(Boolean)
+          .join(' ');
+        if (!revealed) {
+          row.revealId = wme.value;
+        }
+      } else if (isId) {
         const firstVisit = !seen.has(wme.value);
         row.targetId = wme.value;
         row.edgeKind = firstVisit ? 'child' : 'link';

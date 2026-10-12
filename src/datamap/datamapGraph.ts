@@ -42,6 +42,8 @@ export interface GraphRow {
   edgeKind?: GraphEdgeKind;
   /** Live working memory: how the WME changed since the previous stop. */
   change?: WmChange;
+  /** Live working memory: identifier value with unknown contents; the row offers "reveal" for it. */
+  revealId?: string;
   /** Live working memory: acceptable-preference WME, i.e. a proposed operator. */
   proposal?: boolean;
 }
