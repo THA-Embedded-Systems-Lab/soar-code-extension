@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 
-const STOP_PHASES = ['input', 'proposal', 'decision', 'apply', 'output'] as const;
+const STOP_PHASES = ['input', 'propose', 'decision', 'apply', 'output'] as const;
 export type StopPhase = (typeof STOP_PHASES)[number];
 
 export function parseStopPhaseText(output: string | undefined): StopPhase | undefined {
@@ -9,7 +9,7 @@ export function parseStopPhaseText(output: string | undefined): StopPhase | unde
   }
 
   const normalized = output.trim().toLowerCase();
-  const match = /stop\s+before\s+(input|proposal|decision|apply|output)/i.exec(normalized);
+  const match = /stop\s+before\s+(input|propose|decision|apply|output)/i.exec(normalized);
   if (!match || !match[1]) {
     return undefined;
   }

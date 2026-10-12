@@ -318,7 +318,7 @@ The Soar parser is **Chevrotain-based** (not regex). Three files:
   - Print views: launch config `workingMemoryViews` (string[] of `print …` commands; also setting `soar-dev-tools.workingMemory.defaultViews`, used by `soar.startAgentAndDebug`) and command `soar.addWorkingMemoryView` each open a `WorkingMemoryPanel` (one editor tab per command, keyed by command text). Request arg `lines` → adapter runs `normalizePrintLine` (print-only, adds `--internal`, rejects `;`/newlines) and sets `rootIds` (`findRootIds`: tops of the printed forest) so the graph starts there; a failing print (e.g. `<o>` with no operator) yields an empty view, not an error.
   - Tests: `test/debug/working-memory.test.ts`
 - `src/debug/stopPhaseTreeProvider.ts`
-  - sidebar tree data provider for stop-phase selection with phases `input`, `proposal`, `decision`, `apply`, `output`
+  - sidebar tree data provider for stop-phase selection with phases `input`, `propose`, `decision`, `apply`, `output`
   - defaults selection to `apply` (Soar default stop-before phase)
   - parses status output from `soar stop-phase` (`Stop before <phase>`) for UI synchronization
   - tracks selected phase in-view and executes `soar.setStopPhase` command from tree items
