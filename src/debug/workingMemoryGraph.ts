@@ -25,7 +25,15 @@ export function wmeRowId(wme: Pick<Wme, 'id' | 'attr' | 'value'>): string {
   return `${wme.id}::${wme.attr}::${wme.value}`;
 }
 
-export function buildWorkingMemoryGraph(snapshot: WorkingMemorySnapshot): DatamapGraph {
+export interface WorkingMemoryGraphOptions {
+  /** Identifiers the user already asked to reveal; they never offer the reveal button again. */
+  revealed?: ReadonlySet<string>;
+}
+
+export function buildWorkingMemoryGraph(
+  snapshot: WorkingMemorySnapshot,
+  options: WorkingMemoryGraphOptions = {}
+): DatamapGraph {
   const bySource = new Map<string, Wme[]>();
   const operatorIds = new Set<string>();
   for (const wme of snapshot.wmes) {
@@ -38,7 +46,8 @@ export function buildWorkingMemoryGraph(snapshot: WorkingMemorySnapshot): Datama
   }
 
   const stateIndex = new Map(snapshot.states.map((id, i) => [id, i]));
-  const rootId = snapshot.states[0] ?? '';
+  const seeds = snapshot.rootIds ?? snapshot.states;
+  const rootId = seeds[0] ?? '';
 
   const nameOf = (id: string): string | undefined =>
     bySource.get(id)?.find(w => w.attr === 'name' && w.valtype !== 'id')?.value;
@@ -51,7 +60,9 @@ export function buildWorkingMemoryGraph(snapshot: WorkingMemorySnapshot): Datama
     if (stateRank !== undefined) {
       return 'substate';
     }
-    return operatorIds.has(id) ? 'operator' : 'other';
+    // Named non-state identifiers are operators (covers `print <o>` views, where the
+    // `^operator` WME that points at it is not part of the result).
+    return operatorIds.has(id) || nameOf(id) !== undefined ? 'operator' : 'other';
   };
 
   // BFS from every goal-stack state; first inbound WME of an identifier is its owning (child) edge.
@@ -65,7 +76,7 @@ export function buildWorkingMemoryGraph(snapshot: WorkingMemorySnapshot): Datama
       queue.push(id);
     }
   };
-  snapshot.states.forEach(enqueue);
+  seeds.forEach(enqueue);
 
   for (let head = 0; head < queue.length; head++) {
     const id = queue[head];
@@ -105,13 +116,18 @@ export function buildWorkingMemoryGraph(snapshot: WorkingMemorySnapshot): Datama
 
     const kind = kindOf(id);
     const name = nameOf(id);
-    nodes.push({
+    const node: GraphNode = {
       id,
       title: name ? `${id} · ${name}` : id,
       kind,
       rows,
       targets: [],
-    });
+    };
+    // Reachable only as a value, never printed from: its contents were cut off by the depth limit.
+    if (rows.length === 0 && !bySource.has(id) && !options.revealed?.has(id)) {
+      node.canReveal = true;
+    }
+    nodes.push(node);
   }
 
   return { rootId, nodes, edges, readOnly: true };

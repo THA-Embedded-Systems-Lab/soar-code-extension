@@ -227,6 +227,18 @@ function VertexNodeView({ data }: NodeProps<VertexFlowNode>) {
       >
         <Handle type="target" position={Position.Left} id="in" isConnectable={false} />
         {node.title}
+        {node.canReveal && (
+          <button
+            className="node-file-btn node-reveal-btn nodrag"
+            title="Reveal contents (print this identifier)"
+            onClick={e => {
+              e.stopPropagation();
+              post({ type: 'revealNode', nodeId: node.id });
+            }}
+          >
+            ⤵
+          </button>
+        )}
         {node.targets.length > 0 && (
           <button
             className="node-file-btn nodrag"

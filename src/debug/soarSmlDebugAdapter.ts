@@ -1,6 +1,12 @@
 import * as vscode from 'vscode';
 import { SmlArgument, SmlSocketClient } from './smlSocketClient.js';
-import { mergeWmes, parseWmesFromXml, WorkingMemorySnapshot } from './workingMemory.js';
+import {
+  findRootIds,
+  mergeWmes,
+  normalizePrintLine,
+  parseWmesFromXml,
+  WorkingMemorySnapshot,
+} from './workingMemory.js';
 import {
   DEFAULT_SOAR_PORT,
   launchSoarProcess,
@@ -58,6 +64,17 @@ interface SmlDebugConfiguration extends vscode.DebugConfiguration {
   printTree?: boolean;
   cwd?: string;
   soarProcessId?: string;
+  workingMemoryDepth?: number;
+  workingMemoryViews?: string[];
+}
+
+interface DapWorkingMemoryArguments {
+  /** User print commands (a custom view). Omitted: the goal-stack graph. */
+  readonly lines?: readonly string[];
+  /** `-d` for the goal-stack graph (default 10). */
+  readonly depth?: number;
+  /** Identifiers to expand further (the webview "reveal" button). */
+  readonly reveal?: { readonly ids?: readonly string[]; readonly depth?: number };
 }
 
 interface DapStackTraceArguments {
@@ -230,7 +247,12 @@ export class SoarSmlDebugAdapter implements vscode.DebugAdapter {
           await this.handleEvaluate(request as DapRequest<DapEvaluateArguments>);
           return;
         case 'soarWorkingMemory':
-          this.sendResponse(request, await this.collectWorkingMemory());
+          this.sendResponse(
+            request,
+            await this.collectWorkingMemory(
+              request.arguments as DapWorkingMemoryArguments | undefined
+            )
+          );
           return;
         case 'soarSetVariablesDepth':
           this.handleSetVariablesDepth(request as DapRequest<DapSetVariablesDepthArguments>);
@@ -546,17 +568,55 @@ export class SoarSmlDebugAdapter implements vscode.DebugAdapter {
     return response.rawXml;
   }
 
-  /** Full working memory of the current agent: one `print --internal` per goal-stack state. */
-  private async collectWorkingMemory(): Promise<WorkingMemorySnapshot> {
+  /**
+   * Working-memory snapshot for the graph views. With `lines` (user print commands) it runs
+   * those; otherwise one `print --internal -d <depth>` per goal-stack state. `reveal` adds
+   * deeper prints from identifiers the user clicked on.
+   */
+  private async collectWorkingMemory(
+    args: DapWorkingMemoryArguments = {}
+  ): Promise<WorkingMemorySnapshot> {
     await this.ensureClient();
     const agent = this.currentAgent;
     const states = [...(await this.getGoalStackForAgent(agent))];
-    const lists = [];
-    for (const state of states) {
-      const xml = await this.runCmdlineStructuredXml(`print --internal -d 100 ${state}`, agent);
-      lists.push(parseWmesFromXml(xml));
+    const clampDepth = (value: number | undefined, fallback: number) =>
+      Number.isFinite(value) ? Math.min(100, Math.max(0, Math.floor(value!))) : fallback;
+
+    const commands: string[] = [];
+    let rootIds: string[] | undefined;
+    if (args.lines && args.lines.length > 0) {
+      commands.push(...args.lines.map(normalizePrintLine));
+    } else {
+      const depth = clampDepth(args.depth, 10);
+      commands.push(...states.map(state => `print --internal -d ${depth} ${state}`));
     }
-    return { agent, states, wmes: mergeWmes(...lists) };
+    const revealDepth = clampDepth(args.reveal?.depth, 3);
+    for (const id of args.reveal?.ids ?? []) {
+      if (/^[A-Za-z]+\d+$/.test(id)) {
+        commands.push(`print --internal -d ${revealDepth} ${id}`);
+      }
+    }
+
+    const lists = [];
+    const lineLists = [];
+    const lineCount = args.lines?.length ?? 0;
+    for (const [index, command] of commands.entries()) {
+      try {
+        const parsed = parseWmesFromXml(await this.runCmdlineStructuredXml(command, agent));
+        lists.push(parsed);
+        if (index < lineCount) {
+          lineLists.push(parsed);
+        }
+      } catch (error: any) {
+        // e.g. `print <o>` while no operator is selected: an empty view, not a failure.
+        this.outputChannel.appendLine(`[info] working memory "${command}": ${error?.message}`);
+      }
+    }
+    const wmes = mergeWmes(...lists);
+    if (lineCount > 0) {
+      rootIds = findRootIds(mergeWmes(...lineLists));
+    }
+    return { agent, states, wmes, rootIds };
   }
 
   private async ensureClient(): Promise<void> {
@@ -1139,6 +1199,11 @@ export class SoarSmlDebugConfigurationProvider
       printTree: typeof config.printTree === 'boolean' ? config.printTree : true,
       cwd: typeof config.cwd === 'string' ? config.cwd : undefined,
       soarProcessId,
+      workingMemoryDepth:
+        typeof config.workingMemoryDepth === 'number' ? config.workingMemoryDepth : 10,
+      workingMemoryViews: Array.isArray(config.workingMemoryViews)
+        ? config.workingMemoryViews.filter((v: unknown): v is string => typeof v === 'string')
+        : [],
     };
 
     return resolved;

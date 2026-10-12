@@ -127,6 +127,9 @@ export async function activate(context: vscode.ExtensionContext) {
         sourceFile,
         port: DEFAULT_SOAR_PORT,
         listen: true,
+        workingMemoryViews: vscode.workspace
+          .getConfiguration('soar')
+          .get<string[]>('workingMemory.defaultViews', []),
       });
     })
   );
@@ -1187,7 +1190,42 @@ export async function activate(context: vscode.ExtensionContext) {
 
   context.subscriptions.push(
     vscode.commands.registerCommand('soar.showWorkingMemoryGraph', () => {
-      WorkingMemoryPanel.show(context.extensionUri);
+      WorkingMemoryPanel.showMain(context.extensionUri);
+    })
+  );
+  context.subscriptions.push(
+    vscode.commands.registerCommand('soar.addWorkingMemoryView', async (line?: string) => {
+      const input =
+        typeof line === 'string'
+          ? line
+          : await vscode.window.showInputBox({
+              title: 'Add Working Memory View',
+              prompt:
+                'A print command; the result is shown as a live graph, refreshed on every stop.',
+              value: 'print <s> -d 3',
+              validateInput: value =>
+                /^\s*print(\s|$)/i.test(value) && !/[;\r\n]/.test(value)
+                  ? undefined
+                  : 'Enter a single print command, e.g. print <o> -d 3',
+            });
+      if (input) {
+        WorkingMemoryPanel.showPrint(context.extensionUri, input);
+      }
+    })
+  );
+  context.subscriptions.push(
+    vscode.debug.onDidStartDebugSession(session => {
+      if (session.type !== 'soar-sml') {
+        return;
+      }
+      const views = session.configuration?.workingMemoryViews;
+      if (Array.isArray(views)) {
+        for (const line of views) {
+          if (typeof line === 'string' && line.trim()) {
+            WorkingMemoryPanel.showPrint(context.extensionUri, line);
+          }
+        }
+      }
     })
   );
 

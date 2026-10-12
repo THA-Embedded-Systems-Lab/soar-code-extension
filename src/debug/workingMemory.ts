@@ -23,6 +23,11 @@ export interface WorkingMemorySnapshot {
   /** Goal stack, top state first (`S1`, `S2`, …). */
   states: string[];
   wmes: Wme[];
+  /**
+   * Identifiers to start the graph from. Set for print-based views (`print <o> -d 3`),
+   * where the goal-stack states are not part of the result; defaults to `states`.
+   */
+  rootIds?: string[];
 }
 
 function decodeXml(text: string): string {
@@ -81,4 +86,52 @@ export function mergeWmes(...lists: Wme[][]): Wme[] {
     }
   }
   return [...byTag.values()].sort((a, b) => a.timetag - b.timetag);
+}
+
+/**
+ * Turns a user-supplied `print …` command into one that returns timetagged WMEs
+ * (`--internal`). Only `print` is accepted: views are read-only and must not be able to
+ * run arbitrary CLI commands. Throws on anything else.
+ */
+export function normalizePrintLine(line: string): string {
+  const trimmed = line.trim();
+  if (/[\r\n;]/.test(trimmed)) {
+    throw new Error('A working memory view must be a single print command.');
+  }
+  const match = /^print(\s+.*)?$/i.exec(trimmed);
+  if (!match) {
+    throw new Error(`Working memory views only support "print" commands (got "${trimmed}").`);
+  }
+  const rest = (match[1] ?? '').trim();
+  if (/(^|\s)(-i|--internal)(\s|$)/.test(rest)) {
+    return `print ${rest}`;
+  }
+  return `print --internal ${rest}`.trim();
+}
+
+/**
+ * Identifiers no other identifier points at (ignoring self-references): the tops of the
+ * printed forest. Falls back to the first WME's source for fully cyclic results.
+ */
+export function findRootIds(wmes: Wme[]): string[] {
+  const referenced = new Set<string>();
+  for (const wme of wmes) {
+    if (wme.valtype === 'id' && wme.value !== wme.id) {
+      referenced.add(wme.value);
+    }
+  }
+  const roots: string[] = [];
+  const seen = new Set<string>();
+  for (const wme of wmes) {
+    if (!seen.has(wme.id)) {
+      seen.add(wme.id);
+      if (!referenced.has(wme.id)) {
+        roots.push(wme.id);
+      }
+    }
+  }
+  if (roots.length === 0 && wmes.length > 0) {
+    roots.push(wmes[0].id);
+  }
+  return roots;
 }

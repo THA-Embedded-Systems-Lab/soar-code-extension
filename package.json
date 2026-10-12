@@ -140,6 +140,19 @@
                   "type": "string"
                 },
                 "description": "Additional Soar CLI arguments appended after -l/-n/-p/-s. Only used with sourceFile."
+              },
+              "workingMemoryDepth": {
+                "type": "number",
+                "default": 10,
+                "description": "Depth (print -d) of the goal-stack working memory graph. Deeper parts can be revealed per identifier in the graph."
+              },
+              "workingMemoryViews": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "default": [],
+                "description": "print commands opened as live working memory graphs (one editor tab each) when the session starts, e.g. [\"print i1 -d 5\", \"print <o> -d 3\", \"print <s> -d 3\"]."
               }
             }
           }
@@ -182,7 +195,12 @@
               "name": "Soar: Start Agent",
               "sourceFile": "${workspaceFolder}/_firstload.soar",
               "port": 12121,
-              "listen": true
+              "listen": true,
+              "workingMemoryViews": [
+                "print i1 -d 5",
+                "print <o> -d 3",
+                "print <s> -d 3"
+              ]
             }
           }
         ]
@@ -390,6 +408,12 @@
         "title": "Show Working Memory Graph",
         "category": "Soar",
         "icon": "$(graph)"
+      },
+      {
+        "command": "soar.addWorkingMemoryView",
+        "title": "Add Working Memory View",
+        "category": "Soar",
+        "icon": "$(add)"
       }
     ],
     "viewsContainers": {
@@ -631,6 +655,25 @@
           "type": "string",
           "default": "",
           "description": "Absolute path to the Soar CLI executable on Windows (used by 'Soar: Start Agent and Debug'). Example: C:\\\\Soar\\\\bin\\\\soar.bat"
+        },
+        "soar.workingMemory.revealDepth": {
+          "type": "number",
+          "default": 3,
+          "minimum": 1,
+          "maximum": 100,
+          "description": "How many levels the working memory graph expands when you click an identifier's reveal button."
+        },
+        "soar.workingMemory.defaultViews": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "print i1 -d 5",
+            "print <o> -d 3",
+            "print <s> -d 3"
+          ],
+          "description": "print commands opened as live working memory graphs by 'Soar: Start Agent and Debug'."
         }
       }
     }

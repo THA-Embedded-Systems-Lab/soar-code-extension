@@ -58,6 +58,8 @@ export interface GraphNode {
   /** Comment of the owning (first inbound) edge, if any. */
   comment?: string;
   rows: GraphRow[];
+  /** Live working memory: identifier whose contents were not fetched (depth limit); the webview offers "reveal". */
+  canReveal?: boolean;
   /** Files/folders associated with this vertex through the layout tree (operators, substates). */
   targets: GraphTarget[];
 }

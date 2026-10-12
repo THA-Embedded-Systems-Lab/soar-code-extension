@@ -575,3 +575,9 @@ body {
   opacity: 1;
   background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.25));
 }
+.node-reveal-btn {
+  font-size: 13px;
+  line-height: 1;
+  padding: 1px 4px;
+  opacity: 1;
+}

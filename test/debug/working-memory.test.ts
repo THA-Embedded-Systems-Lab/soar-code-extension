@@ -1,6 +1,8 @@
 import * as assert from 'assert';
 import {
+  findRootIds,
   mergeWmes,
+  normalizePrintLine,
   parseWmesFromXml,
   WorkingMemorySnapshot,
 } from '../../src/debug/workingMemory.js';
@@ -61,5 +63,46 @@ suite('working memory', () => {
     assert.strictEqual(count.valueLabel, '3');
     assert.strictEqual(count.valueType, 'INTEGER');
     assert.strictEqual(count.targetId, undefined);
+  });
+
+  test('normalizePrintLine adds --internal and rejects non-print commands', () => {
+    assert.strictEqual(normalizePrintLine('print <o> -d 3'), 'print --internal <o> -d 3');
+    assert.strictEqual(normalizePrintLine('  print -i I1 -d 5 '), 'print -i I1 -d 5');
+    assert.throws(() => normalizePrintLine('run 5'));
+    assert.throws(() => normalizePrintLine('print s1; run'));
+    assert.throws(() => normalizePrintLine('print s1\nrun'));
+  });
+
+  test('findRootIds ignores self references and finds the top of a print', () => {
+    const wmes = parseWmesFromXml(XML);
+    assert.deepStrictEqual(findRootIds(wmes.filter(w => w.id === 'O1')), ['O1']);
+    assert.deepStrictEqual(findRootIds(wmes.filter(w => w.id !== 'S2')), ['S1']);
+  });
+
+  test('graph: print views seed from rootIds; cut-off identifiers offer reveal', () => {
+    const wmes = parseWmesFromXml(XML);
+    const view: WorkingMemorySnapshot = {
+      agent: 'soar',
+      states: ['S1', 'S2'],
+      rootIds: ['O1'],
+      wmes: wmes.filter(w => w.id === 'O1'),
+    };
+    const g = buildWorkingMemoryGraph(view);
+    assert.deepStrictEqual(
+      g.nodes.map(n => n.id),
+      ['O1']
+    );
+    assert.strictEqual(g.nodes[0].kind, 'operator');
+
+    const cut: WorkingMemorySnapshot = {
+      agent: 'soar',
+      states: ['S1'],
+      wmes: parseWmesFromXml(XML).filter(w => w.id === 'S1'),
+    };
+    const open = buildWorkingMemoryGraph(cut);
+    assert.strictEqual(open.nodes.find(n => n.id === 'O1')!.canReveal, true);
+    assert.strictEqual(open.nodes.find(n => n.id === 'S1')!.canReveal, undefined);
+    const done = buildWorkingMemoryGraph(cut, { revealed: new Set(['O1']) });
+    assert.strictEqual(done.nodes.find(n => n.id === 'O1')!.canReveal, undefined);
   });
 });
