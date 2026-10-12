@@ -98,13 +98,19 @@ export async function activate(context: vscode.ExtensionContext) {
         return;
       }
 
-      // Default: _firstload.soar next to the active project's .vsa.json.
+      // Selected project first; with none selected, let the user pick one (auto-selects when
+      // only one exists). The agent's entry script is _firstload.soar next to its .vsa.json.
+      const active =
+        projectManager.getActiveProject() ?? (await projectManager.showProjectSelector());
       let sourceFile: string | undefined;
-      const active = projectManager.getActiveProject();
       if (active) {
         const candidate = path.join(path.dirname(active.projectFile), '_firstload.soar');
         if (fs.existsSync(candidate)) {
           sourceFile = candidate;
+        } else {
+          vscode.window.showWarningMessage(
+            `No _firstload.soar next to ${active.displayName}. Pick the file to source.`
+          );
         }
       }
       if (!sourceFile) {
@@ -123,7 +129,7 @@ export async function activate(context: vscode.ExtensionContext) {
       await vscode.debug.startDebugging(active?.workspaceFolder, {
         type: 'soar-sml',
         request: 'launch',
-        name: 'Soar: Start Agent',
+        name: active ? `Soar: ${active.displayName}` : 'Soar: Start Agent',
         sourceFile,
         port: DEFAULT_SOAR_PORT,
         listen: true,

@@ -644,17 +644,20 @@
         "soar.executablePath.macos": {
           "type": "string",
           "default": "",
-          "description": "Absolute path to the Soar CLI executable on macOS (used by 'Soar: Start Agent and Debug'). Example: /usr/local/bin/soar"
+          "description": "Absolute path to the Soar CLI executable on macOS (used by 'Soar: Start Agent and Debug'). Example: /usr/local/bin/soar",
+          "scope": "machine-overridable"
         },
         "soar.executablePath.linux": {
           "type": "string",
           "default": "",
-          "description": "Absolute path to the Soar CLI executable on Linux (used by 'Soar: Start Agent and Debug'). Example: /usr/local/bin/soar"
+          "description": "Absolute path to the Soar CLI executable on Linux (used by 'Soar: Start Agent and Debug'). Example: /usr/local/bin/soar",
+          "scope": "machine-overridable"
         },
         "soar.executablePath.windows": {
           "type": "string",
           "default": "",
-          "description": "Absolute path to the Soar CLI executable on Windows (used by 'Soar: Start Agent and Debug'). Example: C:\\\\Soar\\\\bin\\\\soar.bat"
+          "description": "Absolute path to the Soar CLI executable on Windows (used by 'Soar: Start Agent and Debug'). Example: C:\\\\Soar\\\\bin\\\\soar.bat",
+          "scope": "machine-overridable"
         },
         "soar.workingMemory.revealDepth": {
           "type": "number",
