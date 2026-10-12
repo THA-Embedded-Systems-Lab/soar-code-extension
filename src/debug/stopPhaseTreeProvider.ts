@@ -31,8 +31,7 @@ export class StopPhaseTreeItem extends vscode.TreeItem {
     // Stable id: lets TreeView.reveal() find the item again after a refresh.
     this.id = phase;
     this.contextValue = 'stop-phase-item';
-    const tags = [isCurrent ? '● current' : undefined, isStopPhase ? 'stop before' : undefined];
-    this.description = tags.filter(Boolean).join(' · ') || undefined;
+    this.description = isStopPhase ? 'stop before' : undefined;
     this.iconPath = isCurrent
       ? new vscode.ThemeIcon('debug-stackframe', new vscode.ThemeColor('charts.yellow'))
       : isStopPhase
