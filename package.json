@@ -384,6 +384,12 @@
         "title": "Start Agent and Debug",
         "category": "Soar",
         "icon": "$(debug-start)"
+      },
+      {
+        "command": "soar.showWorkingMemoryGraph",
+        "title": "Show Working Memory Graph",
+        "category": "Soar",
+        "icon": "$(graph)"
       }
     ],
     "viewsContainers": {

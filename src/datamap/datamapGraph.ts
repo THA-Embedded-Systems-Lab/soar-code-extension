@@ -79,6 +79,8 @@ export interface DatamapGraph {
   rootId: string;
   nodes: GraphNode[];
   edges: GraphEdge[];
+  /** Set for non-editable graphs (live working memory): the webview hides edit controls. */
+  readOnly?: boolean;
 }
 
 const MAX_ENUM_PREVIEW = 4;

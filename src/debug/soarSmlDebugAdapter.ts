@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { SmlArgument, SmlSocketClient } from './smlSocketClient.js';
+import { mergeWmes, parseWmesFromXml, WorkingMemorySnapshot } from './workingMemory.js';
 import {
   DEFAULT_SOAR_PORT,
   launchSoarProcess,
@@ -227,6 +228,9 @@ export class SoarSmlDebugAdapter implements vscode.DebugAdapter {
           return;
         case 'evaluate':
           await this.handleEvaluate(request as DapRequest<DapEvaluateArguments>);
+          return;
+        case 'soarWorkingMemory':
+          this.sendResponse(request, await this.collectWorkingMemory());
           return;
         case 'soarSetVariablesDepth':
           this.handleSetVariablesDepth(request as DapRequest<DapSetVariablesDepthArguments>);
@@ -523,6 +527,36 @@ export class SoarSmlDebugAdapter implements vscode.DebugAdapter {
     }
 
     return response.result?.text ?? '';
+  }
+
+  /** Raw SML XML of a structured-output `cmdline` call (carries `<wme>` elements). */
+  private async runCmdlineStructuredXml(line: string, agentName: string): Promise<string> {
+    await this.ensureClient();
+    const response = await this.client!.call(
+      'cmdline',
+      [
+        { param: 'agent', value: agentName },
+        { param: 'line', value: line },
+      ],
+      { output: 'structured', timeoutMs: 15000 }
+    );
+    if (response.errorText) {
+      throw new Error(response.errorText);
+    }
+    return response.rawXml;
+  }
+
+  /** Full working memory of the current agent: one `print --internal` per goal-stack state. */
+  private async collectWorkingMemory(): Promise<WorkingMemorySnapshot> {
+    await this.ensureClient();
+    const agent = this.currentAgent;
+    const states = [...(await this.getGoalStackForAgent(agent))];
+    const lists = [];
+    for (const state of states) {
+      const xml = await this.runCmdlineStructuredXml(`print --internal -d 100 ${state}`, agent);
+      lists.push(parseWmesFromXml(xml));
+    }
+    return { agent, states, wmes: mergeWmes(...lists) };
   }
 
   private async ensureClient(): Promise<void> {
@@ -939,6 +973,7 @@ export class SoarSmlDebugAdapter implements vscode.DebugAdapter {
       areas: ['all'],
       threadId,
     });
+    this.sendEvent('soarWorkingMemoryChanged', { reason });
   }
 
   private async delay(milliseconds: number): Promise<void> {

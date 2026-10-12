@@ -89,6 +89,8 @@ interface RowUi {
   rule: RuleFocus | null;
   onSelectRow: (row: GraphRow) => void;
   onToggleRow: (row: GraphRow) => void;
+  /** Live working memory: no editing controls. */
+  readOnly: boolean;
 }
 
 interface VertexData extends Record<string, unknown> {
@@ -142,7 +144,7 @@ function AttrRow({ vertexId, row, ui }: { vertexId: string; row: GraphRow; ui: R
   const foldable = row.edgeKind === 'child' || row.edgeKind === 'substate';
   const dangling = row.valueType === 'SOAR_ID' && !row.targetId;
   const asLink = row.edgeKind === 'link' || dangling;
-  const editable = !row.synthetic && !asLink;
+  const editable = !ui.readOnly && !row.synthetic && !asLink;
   const status = ui.usage?.status[row.id];
   const refs = ui.usage?.byName[row.name];
   const usageClass = status ? ` usage-${status}` : '';
@@ -176,7 +178,7 @@ function AttrRow({ vertexId, row, ui }: { vertexId: string; row: GraphRow; ui: R
             ✎
           </button>
         )}
-        {!row.synthetic && (
+        {!ui.readOnly && !row.synthetic && (
           <button
             title={asLink ? 'Remove link' : 'Delete attribute'}
             onClick={e => {
@@ -247,20 +249,22 @@ function VertexNodeView({ data }: NodeProps<VertexFlowNode>) {
         {node.rows.map(row => (
           <AttrRow key={row.id} vertexId={node.id} row={row} ui={ui} />
         ))}
-        <div className="add-row nodrag">
-          <button
-            title="Add a new attribute to this vertex"
-            onClick={() => post({ type: 'addAttribute', vertexId: node.id })}
-          >
-            + attribute
-          </button>
-          <button
-            title="Add an attribute that links to an existing vertex"
-            onClick={() => post({ type: 'addLinkedAttribute', vertexId: node.id })}
-          >
-            + link
-          </button>
-        </div>
+        {!ui.readOnly && (
+          <div className="add-row nodrag">
+            <button
+              title="Add a new attribute to this vertex"
+              onClick={() => post({ type: 'addAttribute', vertexId: node.id })}
+            >
+              + attribute
+            </button>
+            <button
+              title="Add an attribute that links to an existing vertex"
+              onClick={() => post({ type: 'addLinkedAttribute', vertexId: node.id })}
+            >
+              + link
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -909,6 +913,7 @@ function GraphCanvas({ graph, usage }: { graph: DatamapGraph; usage: GraphUsage 
       rule,
       onSelectRow,
       onToggleRow,
+      readOnly: graph.readOnly === true,
     };
     const flowNodes: VertexFlowNode[] = visible.map(n => {
       const pos = g.node(n.id);
@@ -1099,11 +1104,13 @@ function GraphCanvas({ graph, usage }: { graph: DatamapGraph; usage: GraphUsage 
 function App() {
   const [graph, setGraph] = useState<DatamapGraph | null | undefined>(undefined);
   const [usage, setUsage] = useState<GraphUsage | null>(null);
+  const [emptyMessage, setEmptyMessage] = useState<string | undefined>(undefined);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (event.data?.type === 'graph') {
         setGraph(event.data.graph as DatamapGraph | null);
+        setEmptyMessage(event.data.emptyMessage as string | undefined);
       } else if (event.data?.type === 'usage') {
         setUsage(event.data.usage as GraphUsage | null);
       }
@@ -1118,7 +1125,9 @@ function App() {
   }
   if (graph === null) {
     return (
-      <div className="empty">No active Soar project. Select one with “Soar: Select Project”.</div>
+      <div className="empty">
+        {emptyMessage ?? 'No active Soar project. Select one with “Soar: Select Project”.'}
+      </div>
     );
   }
   return (

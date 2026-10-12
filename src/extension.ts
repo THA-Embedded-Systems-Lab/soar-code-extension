@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
 import * as fs from 'fs';
+import { WorkingMemoryPanel } from './debug/workingMemoryPanel.js';
 import { DEFAULT_SOAR_PORT, platformSettingSuffix } from './debug/soarProcessLauncher.js';
 import * as lspClient from './client/lspClient.js';
 import { DatamapTreeProvider, DatamapTreeItem } from './datamap/datamapTreeProvider.js';
@@ -1181,6 +1182,12 @@ export async function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push(
     vscode.commands.registerCommand('soar.checkProject', async () => {
       await checkProject(layoutProvider);
+    })
+  );
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('soar.showWorkingMemoryGraph', () => {
+      WorkingMemoryPanel.show(context.extensionUri);
     })
   );
 
