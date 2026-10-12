@@ -50,6 +50,7 @@ interface SoarLaunchRequestArguments {
   readonly printDepth?: number;
   readonly printTree?: boolean;
   readonly cwd?: string;
+  readonly soarProcessId?: string;
 }
 
 interface SmlDebugConfiguration extends vscode.DebugConfiguration {
@@ -66,6 +67,26 @@ interface SmlDebugConfiguration extends vscode.DebugConfiguration {
   soarProcessId?: string;
   workingMemoryDepth?: number;
   workingMemoryViews?: string[];
+}
+
+const SOAR_PHASES = ['input', 'propose', 'decision', 'apply', 'output'] as const;
+type SoarPhase = (typeof SOAR_PHASES)[number];
+
+/**
+ * Maps a kernel phase event to "the phase the agent is in / about to execute":
+ * `before-X-phase` → X, `after-X-phase` → the phase following X.
+ */
+export function parsePhaseEvent(xml: string): SoarPhase | undefined {
+  const match =
+    /<arg param="eventid">(before|after)-(input|propose|decide|apply|output)-phase</.exec(xml);
+  if (!match) {
+    return undefined;
+  }
+  const phase: SoarPhase = match[2] === 'decide' ? 'decision' : (match[2] as SoarPhase);
+  if (match[1] === 'before') {
+    return phase;
+  }
+  return SOAR_PHASES[(SOAR_PHASES.indexOf(phase) + 1) % SOAR_PHASES.length];
 }
 
 interface DapWorkingMemoryArguments {
@@ -177,7 +198,11 @@ export class SoarSmlDebugAdapter implements vscode.DebugAdapter {
   private readonly stateSnapshots = new Map<string, StateSnapshot>();
   /** Incremented on every stop; lets working memory views tell "agent ran" from "re-read". */
   private stopSeq = 0;
+  /** Phase the agent is in / about to execute, from the kernel's phase events. */
+  private currentPhase: SoarPhase | undefined;
   private stepOutCancelled = false;
+  private phaseEventTimer: NodeJS.Timeout | undefined;
+  private unsubscribeCalls: (() => void) | undefined;
   private readonly goalStacksByAgent = new Map<string, readonly string[]>();
 
   public readonly onDidSendMessage = this.emitter.event;
@@ -293,6 +318,8 @@ export class SoarSmlDebugAdapter implements vscode.DebugAdapter {
     if (versionResponse.errorText) {
       throw new Error(`Kernel returned error for version: ${versionResponse.errorText}`);
     }
+
+    await this.subscribeToPhaseEvents(args.soarProcessId !== undefined);
 
     this.outputChannel.appendLine(
       `[info] connected to ${host}:${port} (version=${versionResponse.result?.text ?? 'unknown'})`
@@ -534,6 +561,10 @@ export class SoarSmlDebugAdapter implements vscode.DebugAdapter {
   }
 
   private handleDisconnect(request: DapRequest): void {
+    this.unsubscribeCalls?.();
+    if (this.phaseEventTimer) {
+      clearTimeout(this.phaseEventTimer);
+    }
     this.client?.disconnect();
     this.client = undefined;
     this.isRunning = false;
@@ -585,6 +616,49 @@ export class SoarSmlDebugAdapter implements vscode.DebugAdapter {
     }
 
     return response.result?.text ?? '';
+  }
+
+  /**
+   * Registers for the kernel's before-/after-phase events. The phase the agent is in (or about
+   * to execute) is the one that last started, or the successor of the one that last finished.
+   * `freshAgent`: spawned by us, so nothing has run yet and the first phase is input.
+   */
+  private async subscribeToPhaseEvents(freshAgent: boolean): Promise<void> {
+    this.currentPhase = freshAgent ? 'input' : undefined;
+    this.unsubscribeCalls = this.client!.onIncomingCall(message => {
+      const phase = parsePhaseEvent(message.rawXml);
+      if (phase) {
+        this.currentPhase = phase;
+        this.schedulePhaseEvent();
+      }
+    });
+    for (const phase of SOAR_PHASES) {
+      const eventName = phase === 'decision' ? 'decide' : phase;
+      for (const when of ['before', 'after']) {
+        try {
+          await this.client!.call('register_for_event', [
+            { param: 'agent', value: this.currentAgent },
+            { param: 'eventid', value: `${when}-${eventName}-phase` },
+          ]);
+        } catch (error: any) {
+          this.outputChannel.appendLine(
+            `[warn] phase event ${when}-${eventName}: ${error?.message}`
+          );
+        }
+      }
+    }
+    this.sendEvent('soarPhaseChanged', { phase: this.currentPhase });
+  }
+
+  /** Coalesces phase events: a long `run` fires thousands, the UI only needs ~10 updates/s. */
+  private schedulePhaseEvent(): void {
+    if (this.phaseEventTimer) {
+      return;
+    }
+    this.phaseEventTimer = setTimeout(() => {
+      this.phaseEventTimer = undefined;
+      this.sendEvent('soarPhaseChanged', { phase: this.currentPhase });
+    }, 100);
   }
 
   /** Raw SML XML of a structured-output `cmdline` call (carries `<wme>` elements). */
@@ -1070,6 +1144,7 @@ export class SoarSmlDebugAdapter implements vscode.DebugAdapter {
       areas: ['all'],
       threadId,
     });
+    this.sendEvent('soarPhaseChanged', { phase: this.currentPhase });
     this.sendEvent('soarWorkingMemoryChanged', { reason });
   }
 

@@ -177,6 +177,7 @@ export class SmlSocketClient {
   private receiveBuffer: Buffer = Buffer.alloc(0);
   private nextRequestId = 1;
   private pendingCalls = new Map<string, PendingCall>();
+  private readonly callListeners = new Set<(message: SmlMessage) => void>();
 
   public constructor(config: SmlClientConfig) {
     this.config = config;
@@ -225,6 +226,12 @@ export class SmlSocketClient {
       this.socket = undefined;
       this.receiveBuffer = Buffer.alloc(0);
     });
+  }
+
+  /** Subscribe to kernel-initiated calls (registered events, e.g. `after-propose-phase`). */
+  public onIncomingCall(listener: (message: SmlMessage) => void): () => void {
+    this.callListeners.add(listener);
+    return () => this.callListeners.delete(listener);
   }
 
   public disconnect(): void {
@@ -330,6 +337,13 @@ export class SmlSocketClient {
     }
 
     if (message.doctype === 'call' && message.id) {
+      for (const listener of this.callListeners) {
+        try {
+          listener(message);
+        } catch {
+          // a faulty listener must not break the protocol reply below
+        }
+      }
       const emptyResponse = this.buildResponseXml(message.id);
       this.sendFramedXml(emptyResponse);
     }

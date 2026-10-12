@@ -302,7 +302,6 @@ The Soar parser is **Chevrotain-based** (not regex). Three files:
   - applies configurable `printDepth` (`-d`) and `printTree` (`-t`) formatting to Variables and Watch print rendering
   - watch evaluation is frame-context aware (`frameId`→state) and returns stable identifier references when possible
   - watch evaluation is fault-tolerant: retries once on transient post-step failures and returns `<unavailable: ...>` value (success response) instead of DAP error
-  - step mapping: `next` → `run -d 1` (one decision cycle), `stepIn` → `run -p 1` (one phase), `stepOut` → bounded loop of `run -d 1` until the bottom goal is retracted (not `run -g`, which hangs while the substate persists; one cycle on the top state; pause cancels it)
   - execution mapping uses `cmdline run` for continue and `cmdline stop` on pause when session is running
   - `evaluate` forwards Debug Console (`repl` context) input directly as Soar CLI command text and resolves non-REPL expressions in frame context
   - supports custom request `soarSetVariablesDepth` to update Variables depth at runtime and emit `invalidated` for variables
@@ -324,7 +323,7 @@ The Soar parser is **Chevrotain-based** (not regex). Three files:
   - sidebar tree data provider for stop-phase selection with phases `input`, `propose`, `decision`, `apply`, `output`
   - defaults selection to `apply` (Soar default stop-before phase)
   - parses status output from `soar stop-phase` (`Stop before <phase>`) for UI synchronization
-  - the active phase is marked with a `● current` description and a yellow stack-frame icon, and is also selected (`TreeView.reveal`, `highlightActivePhase` in `src/extension.ts`) so VS Code paints the row background; re-synced from `soar stop-phase` on every stop (custom event `soarWorkingMemoryChanged`)
+  - two independent markers: the user's stop phase (`soar stop-phase`; `stop before` + red breakpoint icon, set by clicking, re-synced on every stop) and the agent's **current phase** (`● current` + yellow stack-frame icon, `StopPhaseTreeProvider.setCurrentPhase`), which the kernel drives. The adapter registers for `before-/after-{input,propose,decide,apply,output}-phase` SML events at connect (`subscribeToPhaseEvents`, `SmlSocketClient.onIncomingCall`; kernel-initiated `event` calls carry `eventid`) and `parsePhaseEvent` maps `before-X` → X, `after-X` → successor of X, i.e. the phase the agent is in / about to run. It emits custom DAP event `soarPhaseChanged {phase}` (coalesced to ~10/s, and after every stop); a freshly spawned agent starts at `input`. The current-phase row is also selected (`TreeView.reveal`, `highlightActivePhase`) so VS Code paints its background.
   - tracks selected phase in-view and executes `soar.setStopPhase` command from tree items
 
 ### MCP / LLM integration

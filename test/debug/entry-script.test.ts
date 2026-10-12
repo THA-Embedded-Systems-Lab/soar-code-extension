@@ -4,6 +4,7 @@ import * as path from 'path';
 import { fileURLToPath } from 'url';
 import { findEntryScript } from '../../src/layout/layoutPaths.js';
 import { parseStopPhaseText } from '../../src/debug/stopPhaseTreeProvider.js';
+import { parsePhaseEvent } from '../../src/debug/soarSmlDebugAdapter.js';
 import { VisualSoarProject } from '../../src/server/visualSoarProject.js';
 
 suite('entry script + stop phase', () => {
@@ -39,5 +40,15 @@ suite('entry script + stop phase', () => {
   test('parses the propose stop phase', () => {
     assert.strictEqual(parseStopPhaseText('Stop before propose'), 'propose');
     assert.strictEqual(parseStopPhaseText('Stop before apply'), 'apply');
+  });
+
+  test('phase events map to the phase the agent is in / about to run', () => {
+    const ev = (id: string) =>
+      `<sml doctype="call" id="1"><command name="event"><arg param="agent">soar</arg><arg param="eventid">${id}</arg><arg param="phase">1</arg></command></sml>`;
+    assert.strictEqual(parsePhaseEvent(ev('before-propose-phase')), 'propose');
+    assert.strictEqual(parsePhaseEvent(ev('after-propose-phase')), 'decision');
+    assert.strictEqual(parsePhaseEvent(ev('before-decide-phase')), 'decision');
+    assert.strictEqual(parsePhaseEvent(ev('after-output-phase')), 'input');
+    assert.strictEqual(parsePhaseEvent(ev('after-elaboration-cycle')), undefined);
   });
 });

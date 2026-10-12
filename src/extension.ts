@@ -34,6 +34,7 @@ import {
   SoarSmlDebugConfigurationProvider,
 } from './debug/soarSmlDebugAdapter.js';
 import {
+  ALL_STOP_PHASES,
   StopPhase,
   StopPhaseTreeProvider,
   parseStopPhaseText,
@@ -164,11 +165,16 @@ export async function activate(context: vscode.ExtensionContext) {
   });
   context.subscriptions.push(stopPhaseTreeView);
 
-  // Tree items cannot carry a background, so the active phase is also selected: VS Code paints
-  // the selection row, which makes the current phase stand out in the panel.
+  // Tree items cannot carry a background, so the agent's current phase (set by the kernel's phase
+  // events, independent of the user's stop phase) is also selected: VS Code paints the selection
+  // row, which makes it stand out in the panel.
   const highlightActivePhase = (): void => {
+    const current = stopPhaseProvider.getCurrentPhase();
+    if (!current) {
+      return;
+    }
     void Promise.resolve(
-      stopPhaseTreeView.reveal(stopPhaseProvider.itemFor(stopPhaseProvider.getSelectedPhase()), {
+      stopPhaseTreeView.reveal(stopPhaseProvider.itemFor(current), {
         select: true,
         focus: false,
       })
@@ -183,8 +189,16 @@ export async function activate(context: vscode.ExtensionContext) {
     }),
     // Re-read the kernel's stop phase on every stop (it can be changed from the debug console).
     vscode.debug.onDidReceiveDebugSessionCustomEvent(event => {
-      if (event.session.type === 'soar-sml' && event.event === 'soarWorkingMemoryChanged') {
+      if (event.session.type !== 'soar-sml') {
+        return;
+      }
+      if (event.event === 'soarWorkingMemoryChanged') {
         void syncStopPhaseFromDebugSession();
+      } else if (event.event === 'soarPhaseChanged') {
+        const phase = event.body?.phase;
+        stopPhaseProvider.setCurrentPhase(
+          ALL_STOP_PHASES.includes(phase) ? (phase as StopPhase) : undefined
+        );
       }
     })
   );
@@ -313,6 +327,7 @@ export async function activate(context: vscode.ExtensionContext) {
 
   context.subscriptions.push(
     vscode.debug.onDidTerminateDebugSession(() => {
+      stopPhaseProvider.setCurrentPhase(undefined);
       stopPhaseProvider.refresh();
     })
   );
