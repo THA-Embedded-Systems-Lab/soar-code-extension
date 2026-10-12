@@ -29,6 +29,7 @@ import './datamapGraphWebview.css';
 import type { DatamapGraph, GraphNode, GraphNodeKind, GraphRow } from '../datamap/datamapGraph.js';
 import type { GraphUsage, RowUsageStatus } from '../datamap/datamapGraphUsage.js';
 import type { AttributeReference } from '../datamap/datamapUsage.js';
+import { orderRanksByRows } from './rowOrdering.js';
 
 declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
 const vscode = acquireVsCodeApi();
@@ -780,6 +781,8 @@ function GraphCanvas({ graph, usage }: { graph: DatamapGraph; usage: GraphUsage 
   const [collapsedRowIds, setCollapsedRowIds] = useState<ReadonlySet<string>>(new Set());
   const [selectedRowId, setSelectedRowId] = useState<string | null>(null);
   const [showUsage, setShowUsage] = useState(true);
+  // Re-order each rank by where its incoming edges leave their rows (fewer crossings).
+  const [tidyEdges, setTidyEdges] = useState(true);
   const [ruleKey, setRuleKey] = useState<string>('');
   const { fitView } = useReactFlow();
   const colorMode = useVsCodeColorMode();
@@ -919,6 +922,28 @@ function GraphCanvas({ graph, usage }: { graph: DatamapGraph; usage: GraphUsage 
     }
     layout(g);
 
+    let tops: Map<string, number> | undefined;
+    if (tidyEdges) {
+      const rowIndex = new Map<string, number>();
+      for (const n of visible) {
+        n.rows.forEach((r, i) => rowIndex.set(r.id, i));
+      }
+      tops = orderRanksByRows(
+        visible.map(n => {
+          const pos = g.node(n.id);
+          const size = sizes.get(n.id)!;
+          return { id: n.id, x: pos.x, y: pos.y - size.height / 2, height: size.height };
+        }),
+        visibleEdges.map(e => ({
+          source: e.source,
+          target: e.target,
+          sourceOffset:
+            HEADER_HEIGHT + ROWS_PADDING / 2 + ((rowIndex.get(e.id) ?? 0) + 0.5) * ROW_HEIGHT,
+        })),
+        24
+      );
+    }
+
     const ui: RowUi = {
       onOpenFileMenu,
       search,
@@ -936,7 +961,7 @@ function GraphCanvas({ graph, usage }: { graph: DatamapGraph; usage: GraphUsage 
       return {
         id: n.id,
         type: 'vertex',
-        position: { x: pos.x - size.width / 2, y: pos.y - size.height / 2 },
+        position: { x: pos.x - size.width / 2, y: tops?.get(n.id) ?? pos.y - size.height / 2 },
         width: size.width,
         height: size.height,
         data: { node: n, ui },
@@ -979,7 +1004,11 @@ function GraphCanvas({ graph, usage }: { graph: DatamapGraph; usage: GraphUsage 
         },
       };
     });
-    return { flowNodes, flowEdges, layoutKey: visible.map(n => n.id).join('|') };
+    return {
+      flowNodes,
+      flowEdges,
+      layoutKey: visible.map(n => n.id).join('|') + (tidyEdges ? '|tidy' : ''),
+    };
     // selection/usage/rule only restyle, but share one pass with the (cheap) layout.
   }, [
     graph,
@@ -992,6 +1021,7 @@ function GraphCanvas({ graph, usage }: { graph: DatamapGraph; usage: GraphUsage 
     onSelectRow,
     onToggleRow,
     onOpenFileMenu,
+    tidyEdges,
   ]);
 
   // Nodes are draggable (which also makes them receive pointer events — React Flow
@@ -1053,6 +1083,17 @@ function GraphCanvas({ graph, usage }: { graph: DatamapGraph; usage: GraphUsage 
             onChange={e => setShowUsage(e.target.checked)}
           />
           Rule usage
+        </label>
+        <label
+          className="toolbar-check"
+          title="Re-order vertices so edges leave their attribute rows without crossing"
+        >
+          <input
+            type="checkbox"
+            checked={tidyEdges}
+            onChange={e => setTidyEdges(e.target.checked)}
+          />
+          Tidy edges
         </label>
         <button onClick={() => setSpotOpen(true)} title="Search the datamap">
           Search {navigator.platform.includes('Mac') ? '⌘F' : 'Ctrl+F'}
