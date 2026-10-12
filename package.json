@@ -120,6 +120,26 @@
                 "type": "boolean",
                 "default": true,
                 "description": "Deprecated: debugger now always emits an initial stopped event after connecting to select the first stack frame."
+              },
+              "sourceFile": {
+                "type": "string",
+                "description": "Absolute path of the file to source on start (-s). When set, the extension starts the local Soar installation (see soar.executablePath.*) and connects to it."
+              },
+              "soarExecutable": {
+                "type": "string",
+                "description": "Overrides the soar.executablePath.<os> setting for this configuration."
+              },
+              "listen": {
+                "type": "boolean",
+                "default": true,
+                "description": "Launch the Soar kernel in a new thread (-l). Only used with sourceFile."
+              },
+              "soarArgs": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Additional Soar CLI arguments appended after -l/-n/-p/-s. Only used with sourceFile."
               }
             }
           }
@@ -151,6 +171,18 @@
               "printDepth": 2,
               "printTree": true,
               "stopOnEntry": true
+            }
+          },
+          {
+            "label": "Soar: Start Agent",
+            "description": "Start a local Soar installation, source a file and attach",
+            "body": {
+              "type": "soar-sml",
+              "request": "launch",
+              "name": "Soar: Start Agent",
+              "sourceFile": "${workspaceFolder}/_firstload.soar",
+              "port": 12121,
+              "listen": true
             }
           }
         ]
@@ -346,6 +378,12 @@
         "title": "Set Variables View Depth",
         "category": "Soar",
         "icon": "$(symbol-number)"
+      },
+      {
+        "command": "soar.startAgentAndDebug",
+        "title": "Start Agent and Debug",
+        "category": "Soar",
+        "icon": "$(debug-start)"
       }
     ],
     "viewsContainers": {
@@ -572,6 +610,21 @@
           "type": "boolean",
           "default": true,
           "description": "During Check Project, report stale/unused datamap items: attribute edges whose name is never tested or created by any production in any project Soar file. Name-based heuristic; architectural attributes (superstate, io, operator, name, ...) are exempt."
+        },
+        "soar.executablePath.macos": {
+          "type": "string",
+          "default": "",
+          "description": "Absolute path to the Soar CLI executable on macOS (used by 'Soar: Start Agent and Debug'). Example: /usr/local/bin/soar"
+        },
+        "soar.executablePath.linux": {
+          "type": "string",
+          "default": "",
+          "description": "Absolute path to the Soar CLI executable on Linux (used by 'Soar: Start Agent and Debug'). Example: /usr/local/bin/soar"
+        },
+        "soar.executablePath.windows": {
+          "type": "string",
+          "default": "",
+          "description": "Absolute path to the Soar CLI executable on Windows (used by 'Soar: Start Agent and Debug'). Example: C:\\\\Soar\\\\bin\\\\soar.bat"
         }
       }
     }

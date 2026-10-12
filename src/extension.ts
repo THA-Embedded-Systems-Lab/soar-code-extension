@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
 import * as fs from 'fs';
+import { DEFAULT_SOAR_PORT, platformSettingSuffix } from './debug/soarProcessLauncher.js';
 import * as lspClient from './client/lspClient.js';
 import { DatamapTreeProvider, DatamapTreeItem } from './datamap/datamapTreeProvider.js';
 import { SoarSearchViewProvider } from './soarSearchViewProvider.js';
@@ -74,8 +75,59 @@ export async function activate(context: vscode.ExtensionContext) {
 
   const debugConfigurationProvider = new SoarSmlDebugConfigurationProvider();
   const debugAdapterFactory = new SoarSmlDebugAdapterDescriptorFactory();
+  context.subscriptions.push(debugConfigurationProvider);
   context.subscriptions.push(
     vscode.debug.registerDebugConfigurationProvider('soar-sml', debugConfigurationProvider)
+  );
+  context.subscriptions.push(
+    vscode.commands.registerCommand('soar.startAgentAndDebug', async () => {
+      const executable = SoarSmlDebugConfigurationProvider.getConfiguredExecutable();
+      if (!executable) {
+        const suffix = platformSettingSuffix(process.platform);
+        const choice = await vscode.window.showErrorMessage(
+          `Soar executable not configured for this OS ("soar.executablePath.${suffix}").`,
+          'Open Settings'
+        );
+        if (choice === 'Open Settings') {
+          await vscode.commands.executeCommand(
+            'workbench.action.openSettings',
+            `soar.executablePath.${suffix}`
+          );
+        }
+        return;
+      }
+
+      // Default: _firstload.soar next to the active project's .vsa.json.
+      let sourceFile: string | undefined;
+      const active = projectManager.getActiveProject();
+      if (active) {
+        const candidate = path.join(path.dirname(active.projectFile), '_firstload.soar');
+        if (fs.existsSync(candidate)) {
+          sourceFile = candidate;
+        }
+      }
+      if (!sourceFile) {
+        const picked = await vscode.window.showOpenDialog({
+          canSelectMany: false,
+          openLabel: 'Source this file on Soar start',
+          filters: { Soar: ['soar'] },
+          defaultUri: active ? vscode.Uri.file(path.dirname(active.projectFile)) : undefined,
+        });
+        sourceFile = picked?.[0]?.fsPath;
+      }
+      if (!sourceFile) {
+        return;
+      }
+
+      await vscode.debug.startDebugging(active?.workspaceFolder, {
+        type: 'soar-sml',
+        request: 'launch',
+        name: 'Soar: Start Agent',
+        sourceFile,
+        port: DEFAULT_SOAR_PORT,
+        listen: true,
+      });
+    })
   );
   context.subscriptions.push(
     vscode.debug.registerDebugAdapterDescriptorFactory('soar-sml', debugAdapterFactory)

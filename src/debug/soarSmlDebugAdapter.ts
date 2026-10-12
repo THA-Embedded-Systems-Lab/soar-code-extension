@@ -1,5 +1,11 @@
 import * as vscode from 'vscode';
 import { SmlArgument, SmlSocketClient } from './smlSocketClient.js';
+import {
+  DEFAULT_SOAR_PORT,
+  launchSoarProcess,
+  platformSettingSuffix,
+  SoarProcessHandle,
+} from './soarProcessLauncher.js';
 
 type DapMessageType = 'request' | 'response' | 'event';
 
@@ -50,6 +56,7 @@ interface SmlDebugConfiguration extends vscode.DebugConfiguration {
   printDepth?: number;
   printTree?: boolean;
   cwd?: string;
+  soarProcessId?: string;
 }
 
 interface DapStackTraceArguments {
@@ -1008,17 +1015,86 @@ export class SoarSmlDebugAdapterDescriptorFactory implements vscode.DebugAdapter
   }
 }
 
-export class SoarSmlDebugConfigurationProvider implements vscode.DebugConfigurationProvider {
-  public resolveDebugConfiguration(
+export class SoarSmlDebugConfigurationProvider
+  implements vscode.DebugConfigurationProvider, vscode.Disposable
+{
+  private readonly processes = new Map<string, SoarProcessHandle>();
+  private readonly sessionListener: vscode.Disposable;
+
+  constructor() {
+    this.sessionListener = vscode.debug.onDidTerminateDebugSession(session => {
+      const id = session.configuration?.soarProcessId as string | undefined;
+      if (id) {
+        this.processes.get(id)?.dispose();
+        this.processes.delete(id);
+      }
+    });
+  }
+
+  public dispose(): void {
+    this.sessionListener.dispose();
+    for (const handle of this.processes.values()) {
+      handle.dispose();
+    }
+    this.processes.clear();
+  }
+
+  /** Executable configured for the current OS (`soar.executablePath.{macos,linux,windows}`). */
+  public static getConfiguredExecutable(): string {
+    const suffix = platformSettingSuffix(process.platform);
+    return vscode.workspace
+      .getConfiguration('soar')
+      .get<string>(`executablePath.${suffix}`, '')
+      .trim();
+  }
+
+  public async resolveDebugConfiguration(
     _folder: vscode.WorkspaceFolder | undefined,
     config: vscode.DebugConfiguration
-  ): vscode.ProviderResult<vscode.DebugConfiguration> {
+  ): Promise<vscode.DebugConfiguration | undefined> {
+    const port = typeof config.port === 'number' ? config.port : DEFAULT_SOAR_PORT;
+    let host = typeof config.host === 'string' ? config.host : '127.0.0.1';
+    let soarProcessId: string | undefined;
+
+    // Spawn mode: `sourceFile` present -> start the local Soar installation ourselves.
+    if (typeof config.sourceFile === 'string' && config.sourceFile.length > 0) {
+      const executable =
+        typeof config.soarExecutable === 'string' && config.soarExecutable
+          ? config.soarExecutable
+          : SoarSmlDebugConfigurationProvider.getConfiguredExecutable();
+      if (!executable) {
+        const suffix = platformSettingSuffix(process.platform);
+        vscode.window.showErrorMessage(
+          `Soar executable not configured. Set "soar.executablePath.${suffix}" in settings.`
+        );
+        return undefined;
+      }
+      try {
+        const handle = await launchSoarProcess({
+          executable,
+          sourceFile: config.sourceFile,
+          port,
+          listen: typeof config.listen === 'boolean' ? config.listen : true,
+          extraArgs: Array.isArray(config.soarArgs)
+            ? config.soarArgs.filter((a: unknown): a is string => typeof a === 'string')
+            : undefined,
+          cwd: typeof config.cwd === 'string' ? config.cwd : undefined,
+        });
+        soarProcessId = `${Date.now()}-${port}`;
+        this.processes.set(soarProcessId, handle);
+        host = '127.0.0.1';
+      } catch (error: any) {
+        vscode.window.showErrorMessage(`Failed to start Soar: ${error?.message ?? String(error)}`);
+        return undefined;
+      }
+    }
+
     const resolved: SmlDebugConfiguration = {
       type: 'soar-sml',
       name: config.name ?? 'Soar SML Debug',
       request: (config.request as 'launch' | 'attach' | undefined) ?? 'launch',
-      host: typeof config.host === 'string' ? config.host : '127.0.0.1',
-      port: typeof config.port === 'number' ? config.port : 12121,
+      host,
+      port,
       agent: typeof config.agent === 'string' ? config.agent : 'soar',
       stopOnEntry: true,
       printDepth:
@@ -1027,6 +1103,7 @@ export class SoarSmlDebugConfigurationProvider implements vscode.DebugConfigurat
           : 2,
       printTree: typeof config.printTree === 'boolean' ? config.printTree : true,
       cwd: typeof config.cwd === 'string' ? config.cwd : undefined,
+      soarProcessId,
     };
 
     return resolved;

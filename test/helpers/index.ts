@@ -38,6 +38,7 @@ import '../mcp/helpers/id-generation.test.js';
 import '../mcp/helpers/update-attribute.test.js';
 import '../mcp/helpers/print-structured-output.test.js';
 import '../mcp/helpers/promote-operator.test.js';
+import '../debug/soar-process-launcher.test.js';
 // import '../lsp/orphaned-files/helpers/orphaned-files.test';
 import '../lsp/datamap/helpers/datamap-integrity.test.js';
 import '../lsp/datamap/helpers/inline-substate.test.js';

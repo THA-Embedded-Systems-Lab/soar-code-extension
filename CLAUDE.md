@@ -138,6 +138,7 @@ Four esbuild bundles are produced into `dist/`. The first three are still `forma
 | Project creation    | `src/layout/projectCreator.ts`                                                                                       | Creates new project, writes default `.soarignore`                                                                                                                   |
 | Undo/redo           | `src/layout/undoManager.ts`                                                                                          | Undo stack for layout+datamap ops                                                                                                                                   |
 | Debug adapter       | `src/debug/soarSmlDebugAdapter.ts`, `smlSocketClient.ts`                                                             | DAP↔SML XML socket bridge for live Soar kernel debugging                                                                                                            |
+| Soar process launch | `src/debug/soarProcessLauncher.ts`                                                                                   | Pure (no `vscode`): builds `-l -n -p <port> -s <file>` argv, spawns the Soar CLI, waits for the SML port                                                            |
 | Stop phase view     | `src/debug/stopPhaseTreeProvider.ts`                                                                                 | Sidebar for selecting Soar stop phase                                                                                                                               |
 | MCP server          | `src/mcp/soarMcpServer.ts`, `soarMcpTools.ts`, `soarMcpCore.ts`                                                      | Exposes project/datamap/runtime tools over MCP stdio                                                                                                                |
 | MCP registration    | `src/mcp/mcpRegistration.ts`                                                                                         | Writes MCP entry to `.vscode/mcp.json` and `.mcp.json`, run via `soar.setupMcpServer`                                                                               |
@@ -303,6 +304,11 @@ The Soar parser is **Chevrotain-based** (not regex). Three files:
   - `evaluate` forwards Debug Console (`repl` context) input directly as Soar CLI command text and resolves non-REPL expressions in frame context
   - supports custom request `soarSetVariablesDepth` to update Variables depth at runtime and emit `invalidated` for variables
   - debug configuration provider + descriptor factory for debug type `soar-sml`
+- `src/debug/soarProcessLauncher.ts` + `SoarSmlDebugConfigurationProvider` (in `soarSmlDebugAdapter.ts`)
+  - spawn mode: a `soar-sml` launch config with `sourceFile` (absolute path, mandatory) starts the local Soar install, then attaches. Managed args: `-l` (`listen`, default true), `-n`, `-p <port>` (default 12121), `-s <sourceFile>`; extra args via `soarArgs`. Config `soarExecutable` overrides the setting.
+  - executable from settings `soar.executablePath.macos|linux|windows` (picked by `process.platform`, `platformSettingSuffix`)
+  - process handle tracked by `soarProcessId` in the resolved config; killed on `onDidTerminateDebugSession` / provider dispose
+  - command `soar.startAgentAndDebug` ("Start Agent and Debug"): uses `_firstload.soar` next to the active `.vsa.json`, else file picker. Tests: `test/debug/soar-process-launcher.test.ts`
 - `src/debug/stopPhaseTreeProvider.ts`
   - sidebar tree data provider for stop-phase selection with phases `input`, `proposal`, `decision`, `apply`, `output`
   - defaults selection to `apply` (Soar default stop-before phase)
