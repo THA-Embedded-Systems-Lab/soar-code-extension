@@ -39,6 +39,7 @@ import '../mcp/helpers/update-attribute.test.js';
 import '../mcp/helpers/print-structured-output.test.js';
 import '../mcp/helpers/promote-operator.test.js';
 import '../debug/soar-process-launcher.test.js';
+import '../debug/soar-smoke.test.js';
 import '../debug/working-memory.test.js';
 import '../debug/continue-pause.test.js';
 import '../debug/entry-script.test.js';
