@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as net from 'net';
 import * as os from 'os';
 import * as path from 'path';
+import { AgentLog } from '../../src/debug/agentLog.js';
 import { parsePrintEvent } from '../../src/debug/soarSmlDebugAdapter.js';
 import {
   buildSoarArgs,
@@ -97,5 +98,19 @@ setTimeout(() => {
       '<arg param="message" type="string">     1:    O: O1 (a &amp; b) &lt;x&gt;\n</arg></command></sml>';
     assert.strictEqual(parsePrintEvent(xml), '     1:    O: O1 (a & b) <x>\n');
     assert.strictEqual(parsePrintEvent('<arg param="eventid">before-apply-phase</arg>'), undefined);
+  });
+
+  test('AgentLog buffers until a sink attaches, then forwards directly', () => {
+    const log = new AgentLog();
+    log.write('startup\n');
+    log.writeInfo('hello');
+    const seen: Array<[string, string]> = [];
+    log.attach((text, category) => seen.push([text, category]));
+    log.write('trace\n', 'stderr');
+    assert.deepStrictEqual(seen, [
+      ['startup\n', 'stdout'],
+      ['[soar-dev-tools] hello\n', 'console'],
+      ['trace\n', 'stderr'],
+    ]);
   });
 });

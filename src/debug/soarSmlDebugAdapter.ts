@@ -7,7 +7,7 @@ import {
   parseWmesFromXml,
   WorkingMemorySnapshot,
 } from './workingMemory.js';
-import { SoarTerminal, soarTerminals } from './soarTerminal.js';
+import { AgentLog, agentLogs } from './agentLog.js';
 import {
   DEFAULT_SOAR_PORT,
   launchSoarProcess,
@@ -110,7 +110,7 @@ export function parsePrintEvent(xml: string): string | undefined {
     .replace(/&amp;/g, '&');
 }
 
-/** Commands whose invocation and result are echoed to the agent terminal, like a CLI transcript. */
+/** Commands whose invocation and result are echoed to the Debug Console, like a CLI transcript. */
 const ECHOED_COMMAND = /^(run|init-soar|stop)\b/;
 
 interface DapWorkingMemoryArguments {
@@ -231,9 +231,8 @@ export class SoarSmlDebugAdapter implements vscode.DebugAdapter {
   private phaseEventTimer: NodeJS.Timeout | undefined;
   private unsubscribeCalls: (() => void) | undefined;
   private readonly goalStacksByAgent = new Map<string, readonly string[]>();
-  /** Terminal of the Soar process we spawned (spawn mode only); receives trace output. */
-  private agentTerminal: SoarTerminal | undefined;
-
+  /** Log of the Soar process we spawned (spawn mode only); shown in the Debug Console. */
+  private agentLog: AgentLog | undefined;
   public readonly onDidSendMessage = this.emitter.event;
 
   public dispose(): void {
@@ -352,7 +351,8 @@ export class SoarSmlDebugAdapter implements vscode.DebugAdapter {
       throw new Error(`Kernel returned error for version: ${versionResponse.errorText}`);
     }
 
-    this.agentTerminal = args.soarProcessId ? soarTerminals.get(args.soarProcessId) : undefined;
+    this.agentLog = args.soarProcessId ? agentLogs.get(args.soarProcessId) : undefined;
+    this.agentLog?.attach((output, category) => this.sendEvent('output', { category, output }));
     await this.subscribeToPhaseEvents(args.soarProcessId !== undefined);
 
     this.outputChannel.appendLine(
@@ -364,13 +364,13 @@ export class SoarSmlDebugAdapter implements vscode.DebugAdapter {
     await this.refreshExecutionContext();
     this.sendStoppedEvent('entry');
     if (args.soarProcessId) {
-      await this.reportLoadedRules(this.agentTerminal);
+      await this.reportLoadedRules(this.agentLog);
     }
   }
 
-  /** Writes a summary of the productions the kernel actually holds to the agent terminal. */
-  private async reportLoadedRules(terminal: SoarTerminal | undefined): Promise<void> {
-    if (!terminal) {
+  /** Writes a summary of the productions the kernel actually holds to the Debug Console. */
+  private async reportLoadedRules(log: AgentLog | undefined): Promise<void> {
+    if (!log) {
       return;
     }
     try {
@@ -380,14 +380,12 @@ export class SoarSmlDebugAdapter implements vscode.DebugAdapter {
         .map(line => line.trim())
         .filter(Boolean);
       if (names.length === 0) {
-        terminal.writeInfo(
-          'WARNING: kernel holds 0 productions - the source file loaded no rules.'
-        );
+        log.writeInfo('WARNING: kernel holds 0 productions - the source file loaded no rules.');
       } else {
-        terminal.writeInfo(`${names.length} productions loaded in the kernel.`);
+        log.writeInfo(`${names.length} productions loaded in the kernel.`);
       }
     } catch (error: any) {
-      terminal.writeInfo(`could not verify loaded rules: ${error?.message ?? String(error)}`);
+      log.writeInfo(`could not verify loaded rules: ${error?.message ?? String(error)}`);
     }
   }
 
@@ -731,10 +729,8 @@ export class SoarSmlDebugAdapter implements vscode.DebugAdapter {
     }
 
     const text = response.result?.text ?? '';
-    if (this.agentTerminal && (echo || ECHOED_COMMAND.test(line))) {
-      this.agentTerminal.write(
-        `\n${targetAgent} % ${line}\n${text}${text.endsWith('\n') ? '' : '\n'}`
-      );
+    if (this.agentLog && (echo || ECHOED_COMMAND.test(line))) {
+      this.agentLog.write(`\n${targetAgent} % ${line}\n${text}${text.endsWith('\n') ? '' : '\n'}`);
     }
     return text;
   }
@@ -749,7 +745,7 @@ export class SoarSmlDebugAdapter implements vscode.DebugAdapter {
     this.unsubscribeCalls = this.client!.onIncomingCall(message => {
       const printed = parsePrintEvent(message.rawXml);
       if (printed !== undefined) {
-        this.agentTerminal?.write(printed);
+        this.agentLog?.write(printed);
         return;
       }
       if (/<arg param="eventid">after-agent-reinitialized</.test(message.rawXml)) {
@@ -777,7 +773,7 @@ export class SoarSmlDebugAdapter implements vscode.DebugAdapter {
         }
       }
     }
-    if (this.agentTerminal) {
+    if (this.agentLog) {
       try {
         await this.client!.call('register_for_event', [
           { param: 'agent', value: this.currentAgent },
@@ -1407,7 +1403,7 @@ export class SoarSmlDebugConfigurationProvider
       if (id) {
         this.processes.get(id)?.dispose();
         this.processes.delete(id);
-        soarTerminals.delete(id); // terminal stays open so the final output remains readable
+        agentLogs.delete(id);
       }
     });
   }
@@ -1430,20 +1426,20 @@ export class SoarSmlDebugConfigurationProvider
   }
 
   /** Summarizes the CLI's `source` result: "Total: N productions sourced." or a warning. */
-  private reportSourcing(terminal: SoarTerminal, startupOutput: string): void {
+  private reportSourcing(log: AgentLog, startupOutput: string): void {
     const total = /Total:\s*(\d+)\s+productions sourced/.exec(startupOutput);
     if (!total) {
-      terminal.writeInfo(
+      log.writeInfo(
         'WARNING: no "Total: N productions sourced" line in the startup output - sourcing may have failed.'
       );
     } else if (total[1] === '0') {
-      terminal.writeInfo('WARNING: 0 productions sourced.');
+      log.writeInfo('WARNING: 0 productions sourced.');
     }
     const problems = startupOutput
       .split(/\r?\n/)
       .filter(line => /\b(error|ignoring|failed|could not)\b/i.test(line)).length;
     if (problems > 0) {
-      terminal.writeInfo(`WARNING: ${problems} startup line(s) mention errors; see above.`);
+      log.writeInfo(`WARNING: ${problems} startup line(s) mention errors; see above.`);
     }
   }
 
@@ -1469,10 +1465,10 @@ export class SoarSmlDebugConfigurationProvider
         return undefined;
       }
       const processId = `${Date.now()}-${port}`;
-      const terminal = new SoarTerminal(`Soar Agent (${port})`);
-      soarTerminals.set(processId, terminal);
+      const log = new AgentLog();
+      agentLogs.set(processId, log);
       let startupDone = false;
-      terminal.writeInfo(`${executable} -s ${config.sourceFile}`);
+      log.writeInfo(`${executable} -s ${config.sourceFile}`);
       try {
         const handle = await launchSoarProcess({
           executable,
@@ -1488,19 +1484,19 @@ export class SoarSmlDebugConfigurationProvider
           // that the adapter streams the kernel's `print` events over SML instead.
           onOutput: (text, stream) => {
             if (stream === 'stderr' || !startupDone) {
-              terminal.write(text);
+              log.write(text, stream);
             }
           },
         });
         startupDone = true;
-        this.reportSourcing(terminal, handle.startupOutput);
-        handle.child.once('exit', code => terminal.writeInfo(`Soar exited (code ${code})`));
+        this.reportSourcing(log, handle.startupOutput);
+        handle.child.once('exit', code => log.writeInfo(`Soar exited (code ${code})`));
         soarProcessId = processId;
         this.processes.set(processId, handle);
         host = '127.0.0.1';
       } catch (error: any) {
-        terminal.writeInfo(`failed to start: ${error?.message ?? String(error)}`);
-        soarTerminals.delete(processId);
+        log.writeInfo(`failed to start: ${error?.message ?? String(error)}`);
+        agentLogs.delete(processId);
         vscode.window.showErrorMessage(`Failed to start Soar: ${error?.message ?? String(error)}`);
         return undefined;
       }
