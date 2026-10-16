@@ -7,6 +7,7 @@ import { buildGraphUsage } from './datamapGraphUsage.js';
 import { ProjectSync } from '../layout/projectSync.js';
 import { SoarParser } from '../server/soarParser.js';
 import { SoarDocument } from '../server/soarTypes.js';
+import { affectsGraphViewSettings, graphViewSettingsMessage } from './graphViewSettings.js';
 
 export interface DatamapGraphHost {
   getContext(): DatamapProjectContext | null;
@@ -83,6 +84,13 @@ export class DatamapGraphPanel {
       this.disposables
     );
     panel.onDidDispose(() => this.dispose(), undefined, this.disposables);
+    this.disposables.push(
+      vscode.workspace.onDidChangeConfiguration(e => {
+        if (this.ready && affectsGraphViewSettings(e)) {
+          void this.panel.webview.postMessage(graphViewSettingsMessage());
+        }
+      })
+    );
   }
 
   refresh(): void {
@@ -90,6 +98,7 @@ export class DatamapGraphPanel {
       return;
     }
     const context = this.host.getContext();
+    void this.panel.webview.postMessage(graphViewSettingsMessage());
     this.lastGraph = context ? buildDatamapGraph(context) : null;
     void this.panel.webview.postMessage({ type: 'graph', graph: this.lastGraph });
     void this.refreshUsage();

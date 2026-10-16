@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { graphViewSettingsMessage } from '../datamap/graphViewSettings.js';
 import { diffWmes, Wme, WmeDiff, WorkingMemorySnapshot } from './workingMemory.js';
 import { buildWorkingMemoryGraph } from './workingMemoryGraph.js';
 
@@ -233,6 +234,7 @@ export class WorkingMemoryPanel {
   }
 
   private post(graph: unknown, emptyMessage?: string): void {
+    void this.panel.webview.postMessage(graphViewSettingsMessage());
     void this.panel.webview.postMessage({ type: 'graph', graph, emptyMessage });
   }
 

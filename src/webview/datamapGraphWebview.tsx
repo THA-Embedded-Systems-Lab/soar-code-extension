@@ -13,6 +13,7 @@ import {
   Controls,
   Handle,
   MarkerType,
+  ControlButton,
   Position,
   ReactFlow,
   ReactFlowProvider,
@@ -461,6 +462,16 @@ const RESULT_ORDER: ResultType[] = [
   'Rule',
 ];
 
+/** Filter chips under the search box; none active = show everything. */
+const SEARCH_FILTERS: { id: string; label: string; types: ResultType[] }[] = [
+  { id: 'operators', label: 'Operators', types: ['Operator', 'High-level operator'] },
+  { id: 'states', label: 'States', types: ['State', 'Substate'] },
+  { id: 'structures', label: 'Structures', types: ['Structure'] },
+  { id: 'attributes', label: 'Attributes', types: ['Attribute'] },
+  { id: 'values', label: 'Values', types: ['Value'] },
+  { id: 'rules', label: 'Rules', types: ['Rule'] },
+];
+
 const NODE_RESULT_TYPE: Record<GraphNodeKind, ResultType> = {
   state: 'State',
   operator: 'Operator',
@@ -618,7 +629,9 @@ function SearchPalette({
   query,
   results,
   active,
+  filters,
   onQuery,
+  onFilters,
   onActive,
   onPick,
   onClose,
@@ -626,6 +639,8 @@ function SearchPalette({
   query: string;
   results: SearchResult[];
   active: number;
+  filters: ReadonlySet<string>;
+  onFilters: (f: ReadonlySet<string>) => void;
   onQuery: (q: string) => void;
   onActive: (i: number) => void;
   onPick: (r: SearchResult) => void;
@@ -661,6 +676,24 @@ function SearchPalette({
             }
           }}
         />
+        <div className="spot-filters">
+          {SEARCH_FILTERS.map(f => (
+            <button
+              key={f.id}
+              className={`spot-filter${filters.has(f.id) ? ' on' : ''}`}
+              onClick={() => {
+                const next = new Set(filters);
+                if (!next.delete(f.id)) {
+                  next.add(f.id);
+                }
+                onFilters(next);
+                input.current?.focus();
+              }}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
         {query.trim() && (
           <ul className="spot-results" ref={list} role="listbox">
             {results.length === 0 && <li className="spot-empty">No results</li>}
@@ -789,12 +822,24 @@ function NodeContextMenu({
   );
 }
 
-function GraphCanvas({ graph, usage }: { graph: DatamapGraph; usage: GraphUsage | null }) {
+interface ViewSettings {
+  showRuleUsage: boolean;
+  tidyEdges: boolean;
+}
+
+function GraphCanvas({
+  graph,
+  usage,
+  settings,
+}: {
+  graph: DatamapGraph;
+  usage: GraphUsage | null;
+  settings: ViewSettings;
+}) {
+  // Both come from the `soar-dev-tools.graph.*` VS Code settings.
+  const { showRuleUsage: showUsage, tidyEdges } = settings;
   const [collapsedRowIds, setCollapsedRowIds] = useState<ReadonlySet<string>>(new Set());
   const [selectedRowId, setSelectedRowId] = useState<string | null>(null);
-  const [showUsage, setShowUsage] = useState(true);
-  // Re-order each rank by where its incoming edges leave their rows (fewer crossings).
-  const [tidyEdges, setTidyEdges] = useState(true);
   const [ruleKey, setRuleKey] = useState<string>('');
   const { fitView } = useReactFlow();
   const colorMode = useVsCodeColorMode();
@@ -807,6 +852,8 @@ function GraphCanvas({ graph, usage }: { graph: DatamapGraph; usage: GraphUsage 
   const [spotOpen, setSpotOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [activeResult, setActiveResult] = useState(0);
+  const [filters, setFilters] = useState<ReadonlySet<string>>(new Set());
+  const [legendOpen, setLegendOpen] = useState(false);
   const pendingFocus = useRef<string | null>(null);
 
   const onSelectRow = useCallback(
@@ -827,9 +874,8 @@ function GraphCanvas({ graph, usage }: { graph: DatamapGraph; usage: GraphUsage 
 
   const rules = useMemo(() => collectRules(usage), [usage]);
   const rule = useMemo(
-    () =>
-      (showUsage ? rules.find(r => `${r.uri}\0${r.production}` === ruleKey) : undefined) ?? null,
-    [rules, ruleKey, showUsage]
+    () => rules.find(r => `${r.uri}\0${r.production}` === ruleKey) ?? null,
+    [rules, ruleKey]
   );
   const openRef = useCallback((ref: AttributeReference) => {
     post({ type: 'openReference', uri: ref.uri, line: ref.line });
@@ -840,7 +886,14 @@ function GraphCanvas({ graph, usage }: { graph: DatamapGraph; usage: GraphUsage 
   const shownUsage = showUsage ? usage : null;
 
   const searchIndex = useMemo(() => buildSearchIndex(graph, rules), [graph, rules]);
-  const results = useMemo(() => findResults(searchIndex, query), [searchIndex, query]);
+  const results = useMemo(() => {
+    const found = findResults(searchIndex, query);
+    if (filters.size === 0) {
+      return found;
+    }
+    const allowed = new Set(SEARCH_FILTERS.filter(f => filters.has(f.id)).flatMap(f => f.types));
+    return found.filter(r => allowed.has(r.type));
+  }, [searchIndex, query, filters]);
   const currentResult = spotOpen ? (results[activeResult] ?? null) : null;
   const search = useMemo<SearchUi>(() => {
     const located = spotOpen ? results.filter(r => r.nodeId) : [];
@@ -865,9 +918,8 @@ function GraphCanvas({ graph, usage }: { graph: DatamapGraph; usage: GraphUsage 
     (result: SearchResult) => {
       closeSpot();
       if (result.rule) {
-        // Show what one rule touches: enable the overlay, highlight the rule, frame its attributes.
+        // Show what one rule touches: highlight the rule, frame its attributes.
         const rule = result.rule;
-        setShowUsage(true);
         setRuleKey(`${rule.uri}\0${rule.production}`);
         const names = new Set([...rule.tested, ...rule.created]);
         const ids = graph.nodes
@@ -1038,7 +1090,7 @@ function GraphCanvas({ graph, usage }: { graph: DatamapGraph; usage: GraphUsage 
 
   // Nodes are draggable (which also makes them receive pointer events — React Flow
   // disables them otherwise, which broke row clicks). Dragged positions override the
-  // computed layout until the set of visible nodes changes or "Re-layout" is pressed.
+  // computed layout until the set of visible nodes changes.
   const [nodes, setNodes, onNodesChange] = useNodesState<VertexFlowNode>([]);
   const dragged = useRef(new Map<string, { x: number; y: number }>());
   const lastLayoutKey = useRef(layoutKey);
@@ -1057,12 +1109,6 @@ function GraphCanvas({ graph, usage }: { graph: DatamapGraph; usage: GraphUsage 
       }));
     });
   }, [layoutNodes, layoutKey, setNodes]);
-
-  const relayout = useCallback(() => {
-    dragged.current.clear();
-    setNodes(layoutNodes);
-    setTimeout(() => void fitView({ padding: 0.1, duration: 150 }), 50);
-  }, [layoutNodes, setNodes, fitView]);
 
   // Move the viewport only for the first layout of a project and for search focus; collapsing,
   // expanding or reloading the same datamap must keep the user's current perspective.
@@ -1083,75 +1129,6 @@ function GraphCanvas({ graph, usage }: { graph: DatamapGraph; usage: GraphUsage 
 
   return (
     <div className="app">
-      <div className="toolbar">
-        <button onClick={() => void fitView({ padding: 0.1, duration: 150 })}>Fit</button>
-        <button onClick={relayout} title="Discard manual node positions">
-          Re-layout
-        </button>
-        <label className="toolbar-check">
-          <input
-            type="checkbox"
-            checked={showUsage}
-            onChange={e => setShowUsage(e.target.checked)}
-          />
-          Rule usage
-        </label>
-        <label
-          className="toolbar-check"
-          title="Re-order vertices so edges leave their attribute rows without crossing"
-        >
-          <input
-            type="checkbox"
-            checked={tidyEdges}
-            onChange={e => setTidyEdges(e.target.checked)}
-          />
-          Tidy edges
-        </label>
-        <button onClick={() => setSpotOpen(true)} title="Search the datamap">
-          Search {navigator.platform.includes('Mac') ? '⌘F' : 'Ctrl+F'}
-        </button>
-        <select
-          value={ruleKey}
-          onChange={e => setRuleKey(e.target.value)}
-          disabled={rules.length === 0 || !showUsage}
-          title="Highlight the attributes one rule tests (blue) and creates (green)"
-        >
-          <option value="">Highlight rule…</option>
-          {rules.map(r => (
-            <option key={`${r.uri}\0${r.production}`} value={`${r.uri}\0${r.production}`}>
-              {r.production}
-            </option>
-          ))}
-        </select>
-        {graph.changes && (
-          <span className="wm-changes" title="Working memory changes since the previous stop">
-            <span className="wm-added-count">+{graph.changes.added}</span>{' '}
-            <span className="wm-removed-count">−{graph.changes.removed}</span>
-          </span>
-        )}
-        <div className="legend">
-          {KIND_LABELS.map(([kind, label]) => (
-            <span key={kind} className={`kind-${kind}`}>
-              <i className="swatch" />
-              {label}
-            </span>
-          ))}
-          {graph.changes && (
-            <>
-              <span className="wm-key wm-added">new</span>
-              <span className="wm-key wm-removed">retracted</span>
-              <span className="wm-key wm-proposal">proposed</span>
-            </>
-          )}
-          {showUsage && (
-            <>
-              <span className="usage-key usage-tested-not-created">tested, never created</span>
-              <span className="usage-key usage-created-not-tested">created, never tested</span>
-              <span className="usage-key usage-unused">unused</span>
-            </>
-          )}
-        </div>
-      </div>
       <div className="canvas">
         <ReactFlow
           nodes={nodes}
@@ -1166,12 +1143,68 @@ function GraphCanvas({ graph, usage }: { graph: DatamapGraph; usage: GraphUsage 
           maxZoom={2.5}
           onlyRenderVisibleElements
           onEdgeClick={(_, edge) => setSelectedRowId(prev => (prev === edge.id ? null : edge.id))}
-          onPaneClick={() => setSelectedRowId(null)}
+          onPaneClick={() => {
+            setSelectedRowId(null);
+            setRuleKey('');
+          }}
           colorMode={colorMode}
         >
           <Background />
-          <Controls showInteractive={false} />
+          <Controls showInteractive={false}>
+            <ControlButton
+              onClick={() => setSpotOpen(true)}
+              title={`Search the datamap (${navigator.platform.includes('Mac') ? '⌘F' : 'Ctrl+F'})`}
+              aria-label="Search"
+            >
+              <svg
+                viewBox="0 0 16 16"
+                width="14"
+                height="14"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+              >
+                <circle cx="6.5" cy="6.5" r="4.5" />
+                <path d="M10 10l4.5 4.5" strokeLinecap="round" />
+              </svg>
+            </ControlButton>
+          </Controls>
         </ReactFlow>
+        {graph.changes && (
+          <span className="wm-changes" title="Working memory changes since the previous stop">
+            <span className="wm-added-count">+{graph.changes.added}</span>{' '}
+            <span className="wm-removed-count">−{graph.changes.removed}</span>
+          </span>
+        )}
+        <div className={`legend${legendOpen ? ' open' : ''}`}>
+          {legendOpen && (
+            <div className="legend-body">
+              {KIND_LABELS.map(([kind, label]) => (
+                <span key={kind} className={`kind-${kind}`}>
+                  <i className="swatch" />
+                  {label}
+                </span>
+              ))}
+              {graph.changes && (
+                <>
+                  <span className="wm-key wm-added">new</span>
+                  <span className="wm-key wm-removed">retracted</span>
+                  <span className="wm-key wm-proposal">proposed</span>
+                </>
+              )}
+              {showUsage && (
+                <>
+                  <span className="usage-key usage-tested-not-created">tested, never created</span>
+                  <span className="usage-key usage-created-not-tested">created, never tested</span>
+                  <span className="usage-key usage-unused">unused</span>
+                </>
+              )}
+            </div>
+          )}
+          <button className="legend-toggle" onClick={() => setLegendOpen(o => !o)}>
+            {legendOpen ? '▾' : '▸'} Legend
+          </button>
+        </div>
       </div>
       <DetailPanel graph={graph} rowId={selectedRowId} usage={shownUsage} onOpen={openRef} />
       {nodeMenu && (
@@ -1186,6 +1219,11 @@ function GraphCanvas({ graph, usage }: { graph: DatamapGraph; usage: GraphUsage 
           query={query}
           results={results}
           active={activeResult}
+          filters={filters}
+          onFilters={f => {
+            setFilters(f);
+            setActiveResult(0);
+          }}
           onQuery={q => {
             setQuery(q);
             setActiveResult(0);
@@ -1202,6 +1240,7 @@ function GraphCanvas({ graph, usage }: { graph: DatamapGraph; usage: GraphUsage 
 function App() {
   const [graph, setGraph] = useState<DatamapGraph | null | undefined>(undefined);
   const [usage, setUsage] = useState<GraphUsage | null>(null);
+  const [settings, setSettings] = useState<ViewSettings>({ showRuleUsage: true, tidyEdges: true });
   const [emptyMessage, setEmptyMessage] = useState<string | undefined>(undefined);
 
   useEffect(() => {
@@ -1209,6 +1248,11 @@ function App() {
       if (event.data?.type === 'graph') {
         setGraph(event.data.graph as DatamapGraph | null);
         setEmptyMessage(event.data.emptyMessage as string | undefined);
+      } else if (event.data?.type === 'settings') {
+        setSettings({
+          showRuleUsage: event.data.showRuleUsage !== false,
+          tidyEdges: event.data.tidyEdges !== false,
+        });
       } else if (event.data?.type === 'usage') {
         setUsage(event.data.usage as GraphUsage | null);
       }
@@ -1230,7 +1274,7 @@ function App() {
   }
   return (
     <ReactFlowProvider>
-      <GraphCanvas graph={graph} usage={usage} />
+      <GraphCanvas graph={graph} usage={usage} settings={settings} />
     </ReactFlowProvider>
   );
 }

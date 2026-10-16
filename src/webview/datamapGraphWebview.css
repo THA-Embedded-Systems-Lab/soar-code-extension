@@ -20,16 +20,12 @@ body {
   height: 100%;
 }
 
-.toolbar {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  padding: 6px 10px;
-  border-bottom: 1px solid var(--vscode-panel-border);
+/* Floating overlays on the canvas */
+.canvas {
+  position: relative;
 }
 
-.toolbar button {
+.legend-toggle {
   background: var(--vscode-button-secondaryBackground);
   color: var(--vscode-button-secondaryForeground);
   border: none;
@@ -37,17 +33,41 @@ body {
   cursor: pointer;
 }
 
-.toolbar button:hover {
+.legend-toggle:hover {
   background: var(--vscode-button-secondaryHoverBackground);
 }
 
-.legend {
-  display: flex;
-  gap: 12px;
-  margin-left: auto;
+.wm-changes {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 5;
 }
 
-.legend span {
+.legend {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  /* keep clear of React Flow's zoom controls */
+  margin-left: 44px;
+}
+
+.legend-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  background: var(--vscode-editorWidget-background, var(--vscode-editor-background));
+  border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border));
+  border-radius: 4px;
+}
+
+.legend-body span {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -249,19 +269,6 @@ body {
   margin-left: 8px;
   opacity: 0.55;
   color: var(--vscode-foreground);
-}
-
-.toolbar-check {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.toolbar select {
-  background: var(--vscode-dropdown-background);
-  color: var(--vscode-dropdown-foreground);
-  border: 1px solid var(--vscode-dropdown-border);
-  max-width: 260px;
 }
 
 /* Rule-usage overlay on attribute rows */
@@ -638,4 +645,29 @@ body {
 .attr-reveal:hover {
   opacity: 1;
   background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.25));
+}
+
+.spot-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 18px 10px;
+}
+.spot-filter {
+  padding: 2px 10px;
+  border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border));
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.spot-filter:hover {
+  background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.25));
+}
+.spot-filter.on {
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+  border-color: transparent;
 }

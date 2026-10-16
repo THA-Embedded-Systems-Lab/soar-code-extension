@@ -641,6 +641,16 @@
           "default": true,
           "description": "During Check Project, report stale/unused datamap items: attribute edges whose name is never tested or created by any production in any project Soar file. Name-based heuristic; architectural attributes (superstate, io, operator, name, ...) are exempt."
         },
+        "soar-dev-tools.graph.showRuleUsage": {
+          "type": "boolean",
+          "default": true,
+          "description": "Visual data map: mark attributes by rule usage (tested but never created, created but never tested, unused) and show T/C badges. Highlighting a single rule via search works regardless."
+        },
+        "soar-dev-tools.graph.tidyEdges": {
+          "type": "boolean",
+          "default": true,
+          "description": "Visual data map / working memory graph: re-order vertices so edges leave their attribute rows with fewer crossings."
+        },
         "soar-dev-tools.executablePath.macos": {
           "type": "string",
           "default": "",
