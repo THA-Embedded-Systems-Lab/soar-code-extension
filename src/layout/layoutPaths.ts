@@ -7,6 +7,7 @@
  * folder while their `folder` holds the substate files.
  */
 
+import * as fs from 'fs';
 import * as path from 'path';
 import { LayoutNode, VisualSoarProject, hasChildren } from '../server/visualSoarProject.js';
 
@@ -66,4 +67,18 @@ export function findEntryScript(
     }
   }
   return undefined;
+}
+
+/**
+ * The script that actually loads the whole agent: `<project>.soar` next to `<project>.vsa.json`
+ * (it does `pushd <folder>` / `source <project>_source.soar` / `popd`). `_firstload.soar` is only
+ * the first file *that* script sources (settings such as `learn --off`), so sourcing it alone
+ * loads no productions. Returns undefined when the file does not exist.
+ */
+export function findLoaderScript(projectFile: string): string | undefined {
+  const loader = path.join(
+    path.dirname(projectFile),
+    `${path.basename(projectFile, '.vsa.json')}.soar`
+  );
+  return fs.existsSync(loader) ? loader : undefined;
 }

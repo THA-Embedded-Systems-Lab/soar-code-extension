@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import * as path from 'path';
 import * as fs from 'fs';
 import { ProjectLoader } from './server/projectLoader.js';
-import { findEntryScript } from './layout/layoutPaths.js';
+import { findEntryScript, findLoaderScript } from './layout/layoutPaths.js';
 import { WorkingMemoryPanel } from './debug/workingMemoryPanel.js';
 import { DEFAULT_SOAR_PORT, platformSettingSuffix } from './debug/soarProcessLauncher.js';
 import * as lspClient from './client/lspClient.js';
@@ -102,15 +102,19 @@ export async function activate(context: vscode.ExtensionContext) {
       }
 
       // Selected project first; with none selected, let the user pick one (auto-selects when
-      // only one exists). The agent's entry script is _firstload.soar next to its .vsa.json.
+      // only one exists). The agent is loaded through <project>.soar next to its .vsa.json.
       const active =
         projectManager.getActiveProject() ?? (await projectManager.showProjectSelector());
       let sourceFile: string | undefined;
       if (active) {
         const projectDir = path.dirname(active.projectFile);
+        // `<project>.soar` next to the .vsa.json loads everything; `_firstload.soar` alone does not.
+        sourceFile = findLoaderScript(active.projectFile);
         try {
-          const loaded = await new ProjectLoader().loadProject(active.projectFile);
-          sourceFile = findEntryScript(loaded.project, projectDir);
+          if (!sourceFile) {
+            const loaded = await new ProjectLoader().loadProject(active.projectFile);
+            sourceFile = findEntryScript(loaded.project, projectDir);
+          }
         } catch (error) {
           console.error('Failed to load project for entry script lookup:', error);
         }
@@ -124,7 +128,7 @@ export async function activate(context: vscode.ExtensionContext) {
         }
         if (!sourceFile) {
           vscode.window.showWarningMessage(
-            `No _firstload.soar found for ${active.displayName}. Pick the file to source.`
+            `No loader script (<project>.soar) found for ${active.displayName}. Pick the file to source.`
           );
         }
       }
