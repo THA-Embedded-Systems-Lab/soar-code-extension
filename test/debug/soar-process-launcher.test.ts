@@ -1,7 +1,12 @@
 import * as assert from 'assert';
+import * as fs from 'fs';
 import * as net from 'net';
+import * as os from 'os';
+import * as path from 'path';
+import { parsePrintEvent } from '../../src/debug/soarSmlDebugAdapter.js';
 import {
   buildSoarArgs,
+  launchSoarProcess,
   platformSettingSuffix,
   waitForPort,
 } from '../../src/debug/soarProcessLauncher.js';
@@ -43,5 +48,54 @@ suite('soarProcessLauncher', () => {
     await waitForPort('127.0.0.1', port, 1000);
     await new Promise(r => server.close(r));
     await assert.rejects(waitForPort('127.0.0.1', port, 300));
+  });
+
+  test('launchSoarProcess resolves after the CLI prompt and exposes startup output', async function () {
+    if (process.platform === 'win32') {
+      this.skip();
+    }
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fake-soar-'));
+    const port = await new Promise<number>(resolve => {
+      const probe = net.createServer().listen(0, '127.0.0.1', () => {
+        const p = (probe.address() as net.AddressInfo).port;
+        probe.close(() => resolve(p));
+      });
+    });
+    const exe = path.join(dir, 'fake-soar.mjs');
+    fs.writeFileSync(
+      exe,
+      `#!/usr/bin/env node
+import net from 'net';
+net.createServer().listen(${port}, '127.0.0.1');
+console.log('banner');
+setTimeout(() => {
+  console.log('Total: 15 productions sourced.');
+  process.stdout.write('\\nsoar % ');
+}, 300);
+`,
+      { mode: 0o755 }
+    );
+    const chunks: string[] = [];
+    const handle = await launchSoarProcess(
+      { executable: exe, sourceFile: '/x.soar', port, onOutput: t => chunks.push(t) },
+      5000,
+      5000
+    );
+    try {
+      assert.match(handle.startupOutput, /Total: 15 productions sourced\./);
+      assert.match(handle.startupOutput, / % $/);
+      assert.ok(chunks.join('').includes('banner'));
+    } finally {
+      handle.dispose();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('parsePrintEvent extracts and unescapes the message of a print event', () => {
+    const xml =
+      '<sml><command name="event"><arg param="eventid" type="string">print</arg>' +
+      '<arg param="message" type="string">     1:    O: O1 (a &amp; b) &lt;x&gt;\n</arg></command></sml>';
+    assert.strictEqual(parsePrintEvent(xml), '     1:    O: O1 (a & b) <x>\n');
+    assert.strictEqual(parsePrintEvent('<arg param="eventid">before-apply-phase</arg>'), undefined);
   });
 });

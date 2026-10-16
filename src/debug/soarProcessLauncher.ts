@@ -18,6 +18,8 @@ export interface SoarLaunchOptions {
   /** Extra CLI arguments appended after the managed ones. */
   extraArgs?: readonly string[];
   cwd?: string;
+  /** Called with every raw stdout/stderr chunk as it arrives. */
+  onOutput?: (text: string, stream: 'stdout' | 'stderr') => void;
 }
 
 export type SoarPlatformKey = 'darwin' | 'linux' | 'win32';
@@ -61,6 +63,8 @@ export interface SoarProcessHandle {
   readonly port: number;
   /** Collected stdout/stderr lines (for diagnostics). */
   readonly output: string[];
+  /** Everything the CLI printed until it reached its interactive prompt (i.e. after `-s` sourcing). */
+  readonly startupOutput: string;
   dispose(): void;
 }
 
@@ -100,10 +104,39 @@ export function waitForPort(
   });
 }
 
+/** Sourcing a large agent can take a while; after this we attach anyway. */
+const STARTUP_TIMEOUT_MS = 60000;
+
+/** Resolves when `done()` turns true or the timeout passes (not an error); rejects on `abort`. */
+async function waitForStartup(
+  done: () => boolean,
+  timeoutMs: number,
+  abort: Promise<never>
+): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  let timer: NodeJS.Timeout | undefined;
+  const poll = new Promise<void>(resolve => {
+    const tick = () => {
+      if (done() || Date.now() >= deadline) {
+        resolve();
+      } else {
+        timer = setTimeout(tick, 100);
+      }
+    };
+    tick();
+  });
+  try {
+    await Promise.race([poll, abort]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Spawns the Soar CLI and waits until its SML listener accepts connections. */
 export async function launchSoarProcess(
   options: SoarLaunchOptions,
-  timeoutMs = 15000
+  timeoutMs = 15000,
+  startupTimeoutMs = STARTUP_TIMEOUT_MS
 ): Promise<SoarProcessHandle> {
   const args = buildSoarArgs(options);
   const port = options.port ?? DEFAULT_SOAR_PORT;
@@ -112,14 +145,23 @@ export async function launchSoarProcess(
     stdio: ['pipe', 'pipe', 'pipe'],
   });
   const output: string[] = [];
-  const collect = (chunk: Buffer) => {
-    output.push(...chunk.toString().split(/\r?\n/).filter(Boolean));
+  let startupOutput = '';
+  let promptSeen = false;
+  const collect = (stream: 'stdout' | 'stderr') => (chunk: Buffer) => {
+    const text = chunk.toString();
+    options.onOutput?.(text, stream);
+    if (!promptSeen) {
+      startupOutput += text;
+      // The CLI flushes its `<agent> % ` prompt once `-s` sourcing is done (see soar_cli.cpp).
+      promptSeen = / % $/.test(startupOutput);
+    }
+    output.push(...text.split(/\r?\n/).filter(Boolean));
     if (output.length > 500) {
       output.splice(0, output.length - 500);
     }
   };
-  child.stdout?.on('data', collect);
-  child.stderr?.on('data', collect);
+  child.stdout?.on('data', collect('stdout'));
+  child.stderr?.on('data', collect('stderr'));
 
   const exited = new Promise<never>((_, reject) => {
     child.once('error', err => reject(new Error(`Failed to start Soar: ${err.message}`)));
@@ -135,6 +177,7 @@ export async function launchSoarProcess(
 
   try {
     await waitForPort('127.0.0.1', port, timeoutMs, exited);
+    await waitForStartup(() => promptSeen, startupTimeoutMs, exited);
   } catch (error) {
     child.kill();
     throw error;
@@ -144,6 +187,9 @@ export async function launchSoarProcess(
     child,
     port,
     output,
+    get startupOutput() {
+      return startupOutput;
+    },
     dispose: () => {
       if (!child.killed && child.exitCode === null) {
         child.kill();
