@@ -233,6 +233,10 @@ export class SoarSmlDebugAdapter implements vscode.DebugAdapter {
   private readonly goalStacksByAgent = new Map<string, readonly string[]>();
   /** Log of the Soar process we spawned (spawn mode only); shown in the Debug Console. */
   private agentLog: AgentLog | undefined;
+  /** Runs this adapter started itself (step/continue); their run-ends are reported by the request. */
+  private ownRunDepth = 0;
+  private externalRunTimer: NodeJS.Timeout | undefined;
+
   public readonly onDidSendMessage = this.emitter.event;
 
   public dispose(): void {
@@ -719,10 +723,22 @@ export class SoarSmlDebugAdapter implements vscode.DebugAdapter {
       },
     ];
 
-    const response = await this.client!.call('cmdline', args, {
-      output: 'raw',
-      timeoutMs,
-    });
+    // Runs typed in the Debug Console (`echo`) are not "own": their run-ends refresh the views.
+    const ownRun = !echo && /^run\b/.test(line);
+    if (ownRun) {
+      this.ownRunDepth++;
+    }
+    let response;
+    try {
+      response = await this.client!.call('cmdline', args, {
+        output: 'raw',
+        timeoutMs,
+      });
+    } finally {
+      if (ownRun) {
+        this.ownRunDepth--;
+      }
+    }
 
     if (response.errorText) {
       throw new Error(response.errorText);
@@ -750,6 +766,10 @@ export class SoarSmlDebugAdapter implements vscode.DebugAdapter {
       }
       if (/<arg param="eventid">after-agent-reinitialized</.test(message.rawXml)) {
         void this.onAgentReinitialized();
+        return;
+      }
+      if (/<arg param="eventid">after-run-ends</.test(message.rawXml)) {
+        this.onRunEnded();
         return;
       }
       const phase = parsePhaseEvent(message.rawXml);
@@ -784,6 +804,16 @@ export class SoarSmlDebugAdapter implements vscode.DebugAdapter {
       }
     }
     try {
+      // Like the Java debugger's views, react to runs started by anyone else (another CLI, a
+      // Java debugger, an MCP client): `after-run-ends` fires for every run, including steps.
+      await this.client!.call('register_for_event', [
+        { param: 'agent', value: this.currentAgent },
+        { param: 'eventid', value: 'after-run-ends' },
+      ]);
+    } catch (error: any) {
+      this.outputChannel.appendLine(`[warn] run-ends event: ${error?.message}`);
+    }
+    try {
       await this.client!.call('register_for_event', [
         { param: 'agent', value: this.currentAgent },
         { param: 'eventid', value: 'after-agent-reinitialized' },
@@ -799,6 +829,39 @@ export class SoarSmlDebugAdapter implements vscode.DebugAdapter {
    * agent to the start of the input phase without any phase event, so everything derived from
    * the old run is stale: goal stack, phase marker, working-memory views and their baselines.
    */
+  /**
+   * A run ended. Our own runs report themselves (`handleSingleStep`, `runUntilStopped`), so only
+   * runs started by someone else (e.g. `step` in another CLI or the Java debugger) land here.
+   * Coalesced: a long external run can end many short ones.
+   */
+  private onRunEnded(): void {
+    if (this.ownRunDepth > 0) {
+      return;
+    }
+    clearTimeout(this.externalRunTimer);
+    this.externalRunTimer = setTimeout(() => {
+      this.externalRunTimer = undefined;
+      void this.onExternalRunEnded();
+    }, 100);
+  }
+
+  private async onExternalRunEnded(): Promise<void> {
+    if (this.ownRunDepth > 0) {
+      return;
+    }
+    if (this.isRunning) {
+      // Our own continue is in flight; its completion reports the stop.
+      return;
+    }
+    try {
+      await this.refreshExecutionContext();
+    } catch (error: any) {
+      this.outputChannel.appendLine(`[error] ${error?.message ?? String(error)}`);
+      return;
+    }
+    this.sendStoppedEvent('step');
+  }
+
   private async onAgentReinitialized(): Promise<void> {
     this.epoch++;
     this.currentPhase = 'input';
