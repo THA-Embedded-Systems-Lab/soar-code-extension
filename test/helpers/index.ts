@@ -38,6 +38,7 @@ import '../mcp/helpers/id-generation.test.js';
 import '../mcp/helpers/update-attribute.test.js';
 import '../mcp/helpers/print-structured-output.test.js';
 import '../mcp/helpers/promote-operator.test.js';
+import '../mcp/helpers/print-target.test.js';
 import '../debug/soar-process-launcher.test.js';
 import '../debug/soar-smoke.test.js';
 import '../debug/working-memory.test.js';

@@ -24,7 +24,7 @@ import {
   UpdateAttributeInput,
   ValidateProjectInput,
 } from './soarMcpCore.js';
-import { SOAR_MCP_TOOL_NAMES, SOAR_MCP_TOOLS } from './soarMcpTools.js';
+import { buildPrintLine, SOAR_MCP_TOOL_NAMES, SOAR_MCP_TOOLS } from './soarMcpTools.js';
 import { ToolExecutionQueue } from './toolExecutionQueue.js';
 
 type LogLevel = 'error' | 'info' | 'debug';
@@ -542,18 +542,9 @@ async function main() {
           }
 
           case SOAR_MCP_TOOL_NAMES.cliPrint: {
-            const parts: string[] = ['print'];
-            const target = asStringOrUndefined(args.target);
-            const options = asStringOrUndefined(args.options);
-            if (options) {
-              parts.push(options);
-            }
-            if (target) {
-              parts.push(target);
-            }
             const input: DebugEvalInput = {
               agent: asStringOrUndefined(args.agent),
-              line: parts.join(' '),
+              line: buildPrintLine(asStringOrUndefined(args.target), asStringOrUndefined(args.options)),
               structuredOutput: asBooleanOrUndefined(args.structuredOutput) ?? true,
             };
             const result = await core.debugEval(input);

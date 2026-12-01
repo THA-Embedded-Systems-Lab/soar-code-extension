@@ -31,6 +31,28 @@ export const SOAR_MCP_TOOL_NAMES = {
   cliExplainOperator: 'agent_runtime_cli_explain_operator',
 } as const;
 
+export const DEFAULT_PRINT_TARGET = '<s>';
+
+/* The print flags after which Soar refuses a target ("No argument allowed when printing ...") */
+const PRINT_FLAGS_WITHOUT_TARGET =
+  /(^|\s)(--all|-a|--chunks|-c|--defaults|-D|--justifications|-j|--rl|-r|--template|-T|--user|-u|--stack|-s|--operators|-o|--states|-S|--gds|-g)(?=\s|$)/;
+
+/**
+ * The command line of the print tool. Without a target it prints the current state,
+ * because 'print --depth 2' alone is a syntax error and bare 'print' lists the productions.
+ */
+export function buildPrintLine(target?: string, options?: string): string {
+  const parts = ['print'];
+  const flags = options?.trim();
+  if (flags) {
+    parts.push(flags);
+  }
+  if (!flags || !PRINT_FLAGS_WITHOUT_TARGET.test(flags)) {
+    parts.push(target?.trim() || DEFAULT_PRINT_TARGET);
+  }
+  return parts.join(' ');
+}
+
 export const SOAR_MCP_TOOLS = [
   {
     name: SOAR_MCP_TOOL_NAMES.datamapGet,
@@ -355,12 +377,13 @@ export const SOAR_MCP_TOOLS = [
   {
     name: SOAR_MCP_TOOL_NAMES.cliPrint,
     description:
-      'Print items from production memory or working memory. `target` must be a real Soar identifier (e.g. "S1", "O3"), a production name, a timetag number, or a WME pattern in parentheses (e.g. "(S1 ^operator)") — plain attribute names like "^operator" or bare numbers like "0" are NOT valid targets on their own. Leave `target` empty to print the current state. ' +
-      'Common recipes: print the whole current state 2 levels deep -> options="--depth 2"; print with a tree layout -> options="--tree"; print everything on an identifier including sub-structure -> target="S1", options="--depth 4"; print all WMEs matching a pattern (e.g. every operator WME on S1) -> target="(S1 ^operator)"; print only WMEs, not the augmented identifier -> options="--internal"; print the goal/operator stack -> options="--stack" (or --operators/--states for just one), target left empty; print a production\'s rule text -> target="my-rule-name". ' +
-      'Flags: --all/-a, --chunks/-c, --defaults/-D, --justifications/-j, --rl/-r, --template/-T, --user/-u (production-type filters, used with no target to list all productions of that type), --full/-f (full augmented form for identifiers), --filename/-F, --internal/-i (raw WMEs only), --name/-n, --depth/-d <n> (identifier expansion depth), --exact/-e (WME pattern must match exactly, no substructure), --tree/-t (tree layout instead of depth-indented), --varprint/-v (print WME identifiers as variables), --stack/-s (full goal stack), --operators/-o (operator stack only), --states/-S (state stack only), --gds (goal dependency set). ' +
+      'Print items from production memory or working memory. `target` must be a real Soar identifier (e.g. "S1", "O3"), a production name, a timetag number, or a WME pattern in parentheses (e.g. "(S1 ^operator)") — plain attribute names like "^operator" or bare numbers like "0" are NOT valid targets on their own. `target` is required: use "<s>" for the current state, which is also what an empty target means. ' +
+      'Common recipes: print the whole current state 2 levels deep -> target="<s>", options="--depth 2"; print with a tree layout -> target="<s>", options="--tree"; print everything on an identifier including sub-structure -> target="S1", options="--depth 4"; print all WMEs matching a pattern (e.g. every operator WME on S1) -> target="(S1 ^operator)"; print only WMEs, not the augmented identifier -> target="<s>", options="--internal"; print the goal/operator stack -> target="<s>", options="--stack" (add --operators or --states for just one); print a production\'s rule text -> target="my-rule-name". ' +
+      'Flags: --all/-a, --chunks/-c, --defaults/-D, --justifications/-j, --rl/-r, --template/-T, --user/-u (production-type filters that list all productions of that type; the target is ignored), --full/-f (full augmented form for identifiers), --filename/-F, --internal/-i (raw WMEs only), --name/-n, --depth/-d <n> (identifier expansion depth), --exact/-e (WME pattern must match exactly, no substructure), --tree/-t (tree layout instead of depth-indented), --varprint/-v (print WME identifiers as variables), --stack/-s (full goal stack, the target is ignored), --operators/-o (operator stack only, with --stack), --states/-S (state stack only, with --stack), --gds (goal dependency set, the target is ignored). ' +
       'Structured output is on by default: the result includes a `names` array of every identifier/timetag mentioned in the output (SML output="structured"), useful for chaining further print/preferences calls without parsing text. Set structuredOutput=false to get plain SML output="raw" text only.',
     inputSchema: {
       type: 'object',
+      required: ['target'],
       properties: {
         agent: {
           type: 'string',
@@ -368,8 +391,9 @@ export const SOAR_MCP_TOOLS = [
         },
         target: {
           type: 'string',
+          default: DEFAULT_PRINT_TARGET,
           description:
-            'What to print: a production name, identifier (e.g. "S1"), timetag, WME pattern in parentheses (e.g. "(S1 ^operator)"), or omit for current state. Do not pass a bare attribute name or number.',
+            'What to print: a production name, identifier (e.g. "S1"), timetag, WME pattern in parentheses (e.g. "(S1 ^operator)"), or "<s>" for the current state. An empty target means "<s>". Do not pass a bare attribute name or number.',
         },
         options: {
           type: 'string',
