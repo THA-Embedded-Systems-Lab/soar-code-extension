@@ -53,6 +53,43 @@ export function buildPrintLine(target?: string, options?: string): string {
   return parts.join(' ');
 }
 
+/** Which recorded decisions `explain operator` shows; the kernel defaults to the last 50 that fit a size limit. */
+export interface ExplainOperatorWindow {
+  json?: boolean;
+  last?: unknown;
+  start?: unknown;
+  stop?: unknown;
+}
+
+/**
+ * The command line of the explain-operator tool: `explain operator <name> [--json] [--last <n>]
+ * [--start <cycle>] [--stop <cycle>]`. Throws if a window value is not a non-negative integer.
+ */
+export function buildExplainOperatorLine(
+  operatorName: string,
+  window: ExplainOperatorWindow = {}
+): string {
+  const parts = ['explain', 'operator', operatorName];
+  if (window.json) {
+    parts.push('--json');
+  }
+  for (const [field, flag] of [
+    ['last', '--last'],
+    ['start', '--start'],
+    ['stop', '--stop'],
+  ] as const) {
+    const value = window[field];
+    if (value === undefined || value === null) {
+      continue;
+    }
+    if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
+      throw new Error(`${field} must be a non-negative integer`);
+    }
+    parts.push(flag, String(value));
+  }
+  return parts.join(' ');
+}
+
 export const SOAR_MCP_TOOLS = [
   {
     name: SOAR_MCP_TOOL_NAMES.datamapGet,
@@ -497,7 +534,10 @@ export const SOAR_MCP_TOOLS = [
   {
     name: SOAR_MCP_TOOL_NAMES.cliExplainOperator,
     description:
-      'Get recorded decision-cycle explanations for one operator. Runs `explain operator <name>` and supports optional JSON output with --json.',
+      'Get the recorded decisions of one operator: in which cycles it was a candidate or won, the conditions its proposal matched, why losers were eliminated, and the selection preferences. Runs `explain operator <name>`. ' +
+      'By default it shows only the most recent recorded decisions, at most 50 and at most 40000 characters of them, because a long run records thousands. The output starts with a summary: how many decisions are recorded, in which cycles, how often the operator was selected, ' +
+      'how many lie before the shown ones and how often it was selected in the 500 cycles before them, and the exact command for the next page. To page back, call again with `stop` set to the cycle before the first one shown; ' +
+      'use `start` and `stop` for a range of cycles, and `last` for a number of decisions of any size (0 shows all, which can be very large); leave `last` out to keep the size limit.',
     inputSchema: {
       type: 'object',
       required: ['operatorName'],
@@ -513,6 +553,23 @@ export const SOAR_MCP_TOOLS = [
         json: {
           type: 'boolean',
           description: 'If true, appends --json for machine-readable output',
+        },
+        last: {
+          type: 'integer',
+          minimum: 0,
+          description:
+            'How many of the most recent recorded decisions to show (--last), whatever their size; 0 shows all. Leave it out for the default, which is limited in size',
+        },
+        start: {
+          type: 'integer',
+          minimum: 0,
+          description: 'Only decisions from this decision cycle on (--start)',
+        },
+        stop: {
+          type: 'integer',
+          minimum: 0,
+          description:
+            'Only decisions up to this decision cycle (--stop); the cycle before the first one shown pages back',
         },
       },
     },

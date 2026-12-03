@@ -24,7 +24,12 @@ import {
   UpdateAttributeInput,
   ValidateProjectInput,
 } from './soarMcpCore.js';
-import { buildPrintLine, SOAR_MCP_TOOL_NAMES, SOAR_MCP_TOOLS } from './soarMcpTools.js';
+import {
+  buildExplainOperatorLine,
+  buildPrintLine,
+  SOAR_MCP_TOOL_NAMES,
+  SOAR_MCP_TOOLS,
+} from './soarMcpTools.js';
 import { ToolExecutionQueue } from './toolExecutionQueue.js';
 
 type LogLevel = 'error' | 'info' | 'debug';
@@ -544,7 +549,10 @@ async function main() {
           case SOAR_MCP_TOOL_NAMES.cliPrint: {
             const input: DebugEvalInput = {
               agent: asStringOrUndefined(args.agent),
-              line: buildPrintLine(asStringOrUndefined(args.target), asStringOrUndefined(args.options)),
+              line: buildPrintLine(
+                asStringOrUndefined(args.target),
+                asStringOrUndefined(args.options)
+              ),
               structuredOutput: asBooleanOrUndefined(args.structuredOutput) ?? true,
             };
             const result = await core.debugEval(input);
@@ -644,15 +652,15 @@ async function main() {
 
           case SOAR_MCP_TOOL_NAMES.cliExplainOperator: {
             const operatorName = assertString(args.operatorName, 'operatorName');
-            const json = asBooleanOrUndefined(args.json) ?? false;
-            const parts = ['explain', 'operator', operatorName];
-            if (json) {
-              parts.push('--json');
-            }
-
             const input: DebugEvalInput = {
               agent: asStringOrUndefined(args.agent),
-              line: parts.join(' '),
+              // the window of recorded decisions: --last (without it the kernel limits the window's size), --start, --stop
+              line: buildExplainOperatorLine(operatorName, {
+                json: asBooleanOrUndefined(args.json) ?? false,
+                last: args.last,
+                start: args.start,
+                stop: args.stop,
+              }),
             };
             const result = await core.debugEval(input);
             log('info', 'Tool call succeeded', {
