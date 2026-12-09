@@ -150,6 +150,8 @@ export interface DebugEvalInput {
   agent?: string;
   line: string;
   structuredOutput?: boolean;
+  /** How long to wait for the kernel's reply; the socket client's default otherwise */
+  timeoutMs?: number;
 }
 
 interface DebugSessionState {
@@ -624,6 +626,7 @@ export class SoarMcpCore {
     const structuredOutput = input.structuredOutput ?? true;
     const result = await this.runSmlCmdline(line, agent, {
       output: structuredOutput ? 'structured' : 'raw',
+      timeoutMs: input.timeoutMs,
     });
     return {
       agent,
@@ -1394,7 +1397,7 @@ export class SoarMcpCore {
   private async runSmlCmdline(
     line: string,
     agent: string,
-    options: { output?: 'raw' | 'structured' } = {}
+    options: { output?: 'raw' | 'structured'; timeoutMs?: number } = {}
   ): Promise<{ text: string; names: readonly string[] }> {
     await this.ensureDebugSession();
     const args: SmlArgument[] = [
@@ -1404,6 +1407,7 @@ export class SoarMcpCore {
 
     const response = await this.debugClient!.call('cmdline', args, {
       output: options.output ?? 'raw',
+      timeoutMs: options.timeoutMs,
     });
     if (response.errorText) {
       throw new Error(response.errorText);

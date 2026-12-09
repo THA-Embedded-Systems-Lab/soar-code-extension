@@ -25,6 +25,9 @@ import {
   ValidateProjectInput,
 } from './soarMcpCore.js';
 import {
+  ASK_AGENT_TIMEOUT_MS,
+  asAskAgentResult,
+  buildAskAgentLine,
   buildExplainOperatorLine,
   buildPrintLine,
   SOAR_MCP_TOOL_NAMES,
@@ -669,6 +672,21 @@ async function main() {
               agent: result.agent,
             });
             return asJsonToolResult({ ok: true, result });
+          }
+
+          case SOAR_MCP_TOOL_NAMES.askAgent: {
+            const question = assertString(args.question, 'question');
+            const result = await core.debugEval({
+              line: buildAskAgentLine(question),
+              structuredOutput: false,
+              timeoutMs: ASK_AGENT_TIMEOUT_MS,
+            });
+            log('info', 'Tool call succeeded', {
+              toolName,
+              durationMs: Date.now() - startedAt,
+              agent: result.agent,
+            });
+            return asAskAgentResult(result.output);
           }
 
           default:

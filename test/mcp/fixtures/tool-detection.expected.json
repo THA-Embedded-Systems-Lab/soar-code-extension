@@ -27,5 +27,6 @@
   "agent_runtime_cli_epmem",
   "agent_runtime_cli_explain_track_operator",
   "agent_runtime_cli_explain_untrack_operator",
-  "agent_runtime_cli_explain_operator"
+  "agent_runtime_cli_explain_operator",
+  "ask_agent"
 ]

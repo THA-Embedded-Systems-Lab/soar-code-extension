@@ -29,6 +29,8 @@ export const SOAR_MCP_TOOL_NAMES = {
   cliExplainTrackOperator: 'agent_runtime_cli_explain_track_operator',
   cliExplainUntrackOperator: 'agent_runtime_cli_explain_untrack_operator',
   cliExplainOperator: 'agent_runtime_cli_explain_operator',
+  // The question -> datamap -> working memory retrieval of the kernel (`explain question`)
+  askAgent: 'ask_agent',
 } as const;
 
 export const DEFAULT_PRINT_TARGET = '<s>';
@@ -88,6 +90,57 @@ export function buildExplainOperatorLine(
     parts.push(flag, String(value));
   }
   return parts.join(' ');
+}
+
+/**
+ * Free text as command-line words for the Soar CLI: its tokenizer's specials (; # " | { } \ and line
+ * breaks) become spaces, and leading dashes go, which would make a word an option.
+ */
+export function cliWords(text: string): string {
+  return text
+    .replace(/[\0;#"|{}\\\n\r]/g, ' ')
+    .split(/\s+/)
+    .map(word => word.replace(/^-+/, ''))
+    .filter(word => word.length > 0)
+    .join(' ');
+}
+
+/**
+ * The command line of ask_agent: `explain question --json <question>`, the question word for word apart
+ * from what the CLI cannot take (cliWords). The kernel's defaults apply: the embedding model from its
+ * SOAR_EMBEDDING_MODEL, the top 5 datamap targets at a threshold of 0.35, the top state.
+ */
+export function buildAskAgentLine(question: string): string {
+  const words = cliWords(question);
+  if (!words) {
+    throw new Error("'question' must contain words");
+  }
+  return `explain question --json ${words}`;
+}
+
+/** How long ask_agent waits for the kernel: its first question loads the embedding model. */
+export const ASK_AGENT_TIMEOUT_MS = 120_000;
+
+/**
+ * ask_agent's result: the kernel's JSON as the text an LLM reads, compact and unchanged (an LLM reads
+ * every character of it), and as structured content for a client that reads the elements.
+ */
+export function asAskAgentResult(output: string) {
+  const text = output.trim();
+  let evidence: unknown;
+  try {
+    evidence = JSON.parse(text);
+  } catch {
+    throw new Error(`explain question returned no JSON: ${text.slice(0, 300)}`);
+  }
+  if (!evidence || typeof evidence !== 'object' || Array.isArray(evidence)) {
+    throw new Error(`explain question returned no JSON object: ${text.slice(0, 300)}`);
+  }
+  return {
+    isError: false,
+    content: [{ type: 'text' as const, text }],
+    structuredContent: evidence as Record<string, unknown>,
+  };
 }
 
 export const SOAR_MCP_TOOLS = [
@@ -573,5 +626,25 @@ export const SOAR_MCP_TOOLS = [
         },
       },
     },
+  },
+  {
+    name: SOAR_MCP_TOOL_NAMES.askAgent,
+    title: 'Ask the Soar agent',
+    description:
+      "Answers a question about the Soar agent's current state from its working memory, its decision log and its rules. " +
+      "Pass the user's question word for word; do not rephrase or translate it. Returns the datamap terms and rule names " +
+      'the question matched, and the evidence: WMEs along the matched paths, decisions, candidates, preferences, rules ' +
+      'and firing counts of the operators it names, and episodes in which what it names changed, facts from semantic ' +
+      "memory, the agent's current deliberation (goal stack, goal, latest decisions, statistics). Each element says how " +
+      'it was found (via) and, if it was matched, its alignment score p. Base the answer only on this evidence; if it ' +
+      'does not contain the answer, say so.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        question: { type: 'string', description: "The user's question, word for word" },
+      },
+      required: ['question'],
+    },
+    annotations: { readOnlyHint: true, openWorldHint: false },
   },
 ] as const;
