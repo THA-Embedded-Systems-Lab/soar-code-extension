@@ -12,9 +12,17 @@ import * as path from 'path';
 import { DMVertex, LayoutNode, ProjectContext, hasChildren } from '../server/visualSoarProject.js';
 import { buildLayoutPathIndex } from '../layout/layoutPaths.js';
 
-export type GraphNodeKind = 'state' | 'operator' | 'high-level-operator' | 'substate' | 'other';
+/** `lti`: a long-term identifier of semantic memory (working-memory graphs only). */
+export type GraphNodeKind =
+  'state' | 'operator' | 'high-level-operator' | 'substate' | 'lti' | 'other';
 
-export type GraphEdgeKind = 'child' | 'link' | 'substate';
+/**
+ * `child` owns its target (the first edge into it), `substate` leads to a high-level
+ * operator's substate, `link` is any further edge into a target, and `instance` joins a
+ * working-memory identifier to the long-term identifier it is an instance of. Only `child`
+ * and `substate` own: collapsing them hides what they lead to.
+ */
+export type GraphEdgeKind = 'child' | 'link' | 'substate' | 'instance';
 
 export interface GraphRow {
   /**

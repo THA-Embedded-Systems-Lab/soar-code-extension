@@ -116,7 +116,22 @@ async function main() {
     plugins: [esbuildProblemMatcherPlugin],
   });
 
-  const contexts = [extensionCtx, serverCtx, mcpServerCtx, webviewCtx];
+  // Build the gold trace viewer's webview (browser bundle; shares the graph canvas)
+  const goldWebviewCtx = await esbuild.context({
+    entryPoints: ['src/webview/goldTraceWebview.tsx'],
+    bundle: true,
+    format: 'iife',
+    minify: production,
+    sourcemap: !production,
+    sourcesContent: false,
+    platform: 'browser',
+    outfile: 'dist/goldTraceWebview.js',
+    define: { 'process.env.NODE_ENV': production ? '"production"' : '"development"' },
+    logLevel: 'silent',
+    plugins: [esbuildProblemMatcherPlugin],
+  });
+
+  const contexts = [extensionCtx, serverCtx, mcpServerCtx, webviewCtx, goldWebviewCtx];
   if (watch) {
     await Promise.all(contexts.map(c => c.watch()));
   } else {

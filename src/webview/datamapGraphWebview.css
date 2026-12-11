@@ -108,6 +108,10 @@ body {
   --kind-color: #a855f7;
   --kind-fill: rgba(168, 85, 247, 0.2);
 }
+.kind-lti {
+  --kind-color: #14b8a6;
+  --kind-fill: rgba(20, 184, 166, 0.18);
+}
 .kind-other {
   --kind-color: #888888;
   --kind-fill: rgba(136, 136, 136, 0.12);
@@ -326,7 +330,7 @@ body {
 /* Edit actions */
 .attr-actions {
   display: inline-flex;
-  width: 34px;
+  min-width: 34px;
   justify-content: flex-end;
   visibility: hidden;
 }
@@ -670,4 +674,48 @@ body {
   background: var(--vscode-button-background);
   color: var(--vscode-button-foreground);
   border-color: transparent;
+}
+
+/* Marks of an overlay (gold trace viewer): key elements, support, anchors */
+.attr-row.mark-key {
+  background: rgba(224, 168, 0, 0.22);
+  box-shadow: inset 4px 0 0 #e0a800;
+  font-weight: 600;
+}
+.attr-row.mark-support {
+  background: rgba(14, 165, 233, 0.16);
+  box-shadow: inset 4px 0 0 #0ea5e9;
+}
+.attr-row.mark-anchor {
+  background: repeating-linear-gradient(
+    135deg,
+    rgba(156, 163, 175, 0.14) 0 6px,
+    transparent 6px 12px
+  );
+  box-shadow: inset 4px 0 0 #9ca3af;
+}
+.vertex-node.node-mark-key {
+  outline: 3px solid #e0a800;
+}
+.vertex-node.node-mark-support {
+  outline: 2px solid #0ea5e9;
+}
+.vertex-node.node-mark-anchor {
+  outline: 2px dashed #9ca3af;
+}
+.attr-row.instance-row .attr-name {
+  font-style: italic;
+  color: #14b8a6;
+}
+.mark-legend {
+  padding-left: 6px;
+}
+.mark-legend.mark-legend-key {
+  border-left: 4px solid #e0a800;
+}
+.mark-legend.mark-legend-support {
+  border-left: 4px solid #0ea5e9;
+}
+.mark-legend.mark-legend-anchor {
+  border-left: 4px dashed #9ca3af;
 }

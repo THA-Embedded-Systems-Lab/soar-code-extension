@@ -260,6 +260,12 @@
         "icon": "$(type-hierarchy)"
       },
       {
+        "command": "soar.showGoldTraceViewer",
+        "title": "Show Gold Trace Viewer",
+        "category": "Soar",
+        "icon": "$(star)"
+      },
+      {
         "command": "soar.checkProject",
         "title": "Check Project",
         "category": "Soar",
@@ -650,6 +656,11 @@
           "type": "boolean",
           "default": true,
           "description": "Visual data map / working memory graph: re-order vertices so edges leave their attribute rows with fewer crossings."
+        },
+        "soar-dev-tools.goldViewer.command": {
+          "type": "string",
+          "default": "uv run python scripts/gold_viewer.py",
+          "description": "Gold trace viewer: the command that starts its helper (explainable-soar-agents' scripts/gold_viewer.py), run in the first workspace folder. It speaks JSON lines on stdin/stdout; options such as --items <file> or --snap-dir <dir> can be appended."
         },
         "soar-dev-tools.executablePath.macos": {
           "type": "string",

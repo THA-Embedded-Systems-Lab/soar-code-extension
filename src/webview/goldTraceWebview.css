@@ -1,0 +1,639 @@
+/* Gold trace viewer: drawer | canvas | episode bar. The canvas itself is styled by
+   datamapGraphWebview.css, which graphCanvas.tsx imports. */
+
+.gt-app {
+  display: flex;
+  height: 100%;
+  --gt-key: #e0a800;
+  --gt-support: #0ea5e9;
+  --gt-anchor: #9ca3af;
+  --gt-cycle: #6366f1;
+}
+
+.gt-app button {
+  background: var(--vscode-button-secondaryBackground);
+  color: var(--vscode-button-secondaryForeground);
+  border: none;
+  border-radius: 2px;
+  padding: 1px 6px;
+  cursor: pointer;
+  font: inherit;
+}
+
+.gt-app button:hover:not(:disabled) {
+  background: var(--vscode-button-secondaryHoverBackground);
+}
+
+.gt-app button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.gt-app input,
+.gt-app select {
+  background: var(--vscode-input-background);
+  color: var(--vscode-input-foreground);
+  border: 1px solid var(--vscode-input-border, transparent);
+  font: inherit;
+  padding: 2px 4px;
+  min-width: 0;
+}
+
+.gt-app input[type='checkbox'] {
+  padding: 0;
+}
+
+/* Left drawer */
+
+.gt-drawer {
+  width: 380px;
+  min-width: 260px;
+  max-width: 50%;
+  resize: horizontal;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--vscode-panel-border);
+  background: var(--vscode-sideBar-background);
+}
+
+.gt-picker {
+  display: flex;
+  flex-direction: column;
+  max-height: 30%;
+  min-height: 120px;
+  border-bottom: 1px solid var(--vscode-panel-border);
+}
+
+.gt-picker-filters {
+  display: flex;
+  gap: 4px;
+  padding: 6px;
+}
+
+.gt-picker-filters input {
+  flex: 1;
+}
+
+.gt-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+}
+
+.gt-items li {
+  padding: 3px 8px;
+  cursor: pointer;
+  border-left: 3px solid transparent;
+}
+
+.gt-items li:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+
+.gt-items li.selected {
+  background: var(--vscode-list-activeSelectionBackground);
+  color: var(--vscode-list-activeSelectionForeground);
+  border-left-color: var(--gt-key);
+}
+
+.gt-item-id {
+  font-family: var(--vscode-editor-font-family);
+  font-size: 0.9em;
+}
+
+.gt-item-q {
+  opacity: 0.8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gt-scroll {
+  flex: 1;
+  overflow: auto;
+  min-height: 0;
+}
+
+.gt-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 8px;
+  font-size: 0.8em;
+  background: var(--vscode-badge-background);
+  color: var(--vscode-badge-foreground);
+}
+
+.gt-badge-key {
+  background: var(--gt-key);
+  color: #000;
+}
+
+.gt-badge-support {
+  background: var(--gt-support);
+  color: #000;
+}
+
+.gt-badge-anchor {
+  background: var(--gt-anchor);
+  color: #000;
+}
+
+.gt-card {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--vscode-panel-border);
+}
+
+.gt-meta,
+.gt-dim {
+  opacity: 0.7;
+  font-size: 0.9em;
+}
+
+.gt-q,
+.gt-a {
+  margin-top: 4px;
+}
+
+.gt-q b,
+.gt-a b {
+  display: inline-block;
+  min-width: 2.2em;
+  opacity: 0.7;
+  font-weight: normal;
+}
+
+.gt-rationale {
+  margin-top: 6px;
+  font-style: italic;
+  opacity: 0.8;
+}
+
+.gt-problems {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  color: var(--vscode-errorForeground);
+}
+
+.gt-ok {
+  margin-top: 6px;
+  color: var(--vscode-testing-iconPassed, #4caf50);
+}
+
+.gt-warn {
+  margin-top: 6px;
+  color: var(--vscode-editorWarning-foreground);
+}
+
+.gt-section {
+  border-bottom: 1px solid var(--vscode-panel-border);
+}
+
+.gt-section-title {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  padding: 4px 8px;
+  cursor: pointer;
+  font-weight: bold;
+  text-transform: uppercase;
+  font-size: 0.85em;
+  letter-spacing: 0.04em;
+}
+
+.gt-section-extra {
+  margin-left: auto;
+  text-transform: none;
+}
+
+.gt-section-body {
+  padding: 0 8px 8px;
+}
+
+.gt-els {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.gt-el {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 1px 2px;
+  border-left: 3px solid transparent;
+}
+
+.gt-el:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+
+.gt-el-key {
+  border-left-color: var(--gt-key);
+}
+
+.gt-el-support {
+  border-left-color: var(--gt-support);
+}
+
+.gt-el-anchor {
+  border-left-color: var(--gt-anchor);
+  opacity: 0.75;
+}
+
+.gt-kind {
+  width: 1.1em;
+  text-align: center;
+  flex: none;
+}
+
+.gt-el-key .gt-kind {
+  color: var(--gt-key);
+}
+
+.gt-el-support .gt-kind {
+  color: var(--gt-support);
+}
+
+.gt-text {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--vscode-editor-font-family);
+  font-size: 0.92em;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.gt-added {
+  font-size: 0.75em;
+  opacity: 0.7;
+  flex: none;
+}
+
+.gt-el-actions,
+.gt-add-buttons {
+  display: none;
+  gap: 2px;
+  flex: none;
+}
+
+.gt-el:hover .gt-el-actions,
+.gt-el:hover .gt-add-buttons {
+  display: inline-flex;
+}
+
+.gt-fact {
+  margin: 4px 0;
+  border: 1px dashed var(--vscode-panel-border);
+  border-radius: 3px;
+  padding: 2px 4px;
+}
+
+.gt-fact ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.gt-fact-title {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 0.85em;
+  opacity: 0.85;
+}
+
+.gt-anchors {
+  margin-top: 6px;
+}
+
+.gt-anchors summary {
+  cursor: pointer;
+  opacity: 0.75;
+  font-size: 0.9em;
+}
+
+.gt-group-bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  margin-top: 6px;
+  padding: 4px;
+  background: var(--vscode-editorWidget-background);
+  border: 1px solid var(--vscode-editorWidget-border, var(--vscode-panel-border));
+}
+
+.gt-group-bar input {
+  width: 7em;
+}
+
+.gt-decision {
+  margin-bottom: 6px;
+}
+
+.gt-decision-state {
+  font-size: 0.85em;
+  opacity: 0.8;
+}
+
+.gt-log-decision .gt-text {
+  font-weight: bold;
+}
+
+.gt-log-condition,
+.gt-log-decision-preference {
+  padding-left: 14px;
+}
+
+.gt-empty,
+.gt-hint {
+  opacity: 0.7;
+  font-size: 0.9em;
+  margin: 4px 0;
+}
+
+.gt-tabs {
+  display: flex;
+  gap: 2px;
+  margin-bottom: 6px;
+}
+
+.gt-tabs button.on {
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+}
+
+.gt-form {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.gt-form label {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.9em;
+}
+
+.gt-form label.gt-check {
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+}
+
+.gt-form-buttons {
+  display: flex;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.gt-form-buttons button:first-child:not(:disabled) {
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+}
+
+.gt-search input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.gt-rule-body pre {
+  margin: 2px 0 4px 16px;
+  padding: 4px;
+  max-height: 260px;
+  overflow: auto;
+  font-family: var(--vscode-editor-font-family);
+  font-size: 0.85em;
+  background: var(--vscode-textCodeBlock-background);
+  user-select: text;
+}
+
+.gt-status {
+  border-top: 1px solid var(--vscode-panel-border);
+}
+
+.gt-status > div {
+  padding: 4px 8px;
+}
+
+.gt-busy {
+  opacity: 0.8;
+}
+
+.gt-error {
+  color: var(--vscode-errorForeground);
+  cursor: pointer;
+}
+
+.gt-done {
+  color: var(--vscode-testing-iconPassed, #4caf50);
+}
+
+/* Middle: the canvas */
+
+.gt-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.gt-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--vscode-panel-border);
+}
+
+.gt-view {
+  font-weight: bold;
+}
+
+.gt-others {
+  opacity: 0.85;
+  font-size: 0.9em;
+}
+
+.gt-app button.gt-link {
+  background: none;
+  color: var(--vscode-textLink-foreground);
+  padding: 0 3px;
+}
+
+.gt-toggles {
+  margin-left: auto;
+  display: flex;
+  gap: 10px;
+}
+
+.gt-canvas {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+
+.gt-canvas .app {
+  height: 100%;
+}
+
+/* A new episode: the canvas recedes into the stack and comes forward, as in Time Machine. The
+   classes alternate so that each change starts the animation again. */
+.tm-recede-0 .canvas {
+  animation: tm-a 0.35s ease-out;
+}
+
+.tm-recede-1 .canvas {
+  animation: tm-b 0.35s ease-out;
+}
+
+@keyframes tm-a {
+  from {
+    transform: scale(0.94) translateY(-14px);
+    opacity: 0.35;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@keyframes tm-b {
+  from {
+    transform: scale(0.94) translateY(-14px);
+    opacity: 0.35;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tm-recede-0 .canvas,
+  .tm-recede-1 .canvas {
+    animation: none;
+  }
+}
+
+/* Right: the episode bar */
+
+.tm-bar {
+  width: 56px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 6px 4px;
+  border-left: 1px solid var(--vscode-panel-border);
+  background: var(--vscode-sideBar-background);
+}
+
+.tm-track {
+  flex: 1;
+  position: relative;
+  cursor: pointer;
+}
+
+.tm-tick {
+  position: absolute;
+  right: 6px;
+  height: 2px;
+  margin-top: -1px;
+  border-radius: 1px;
+  background: var(--vscode-foreground);
+  opacity: 0.18;
+  transition: width 0.08s ease-out;
+  pointer-events: none;
+}
+
+.tm-tick.tm-other {
+  opacity: 0.4;
+}
+
+.tm-tick.tm-cycle {
+  background: var(--gt-cycle);
+  opacity: 0.9;
+  height: 3px;
+}
+
+.tm-tick.tm-support {
+  background: var(--gt-support);
+  opacity: 0.9;
+  height: 3px;
+}
+
+.tm-tick.tm-key {
+  background: var(--gt-key);
+  opacity: 1;
+  height: 4px;
+  margin-top: -2px;
+}
+
+.tm-tick.tm-now {
+  opacity: 0.8;
+}
+
+.tm-tick.tm-current {
+  outline: 2px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
+  opacity: 1;
+}
+
+/* The stretch of episodes an episode WME of the trace holds in. */
+.tm-span {
+  position: absolute;
+  width: 3px;
+  min-height: 2px;
+  border-radius: 1px;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.tm-span-key {
+  background: var(--gt-key);
+}
+
+.tm-span-support {
+  background: var(--gt-support);
+}
+
+.tm-span-anchor {
+  background: var(--gt-anchor);
+}
+
+.tm-label {
+  position: absolute;
+  right: 52px;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: var(--vscode-editorHoverWidget-background);
+  border: 1px solid var(--vscode-editorHoverWidget-border);
+  color: var(--vscode-editorHoverWidget-foreground);
+  font-size: 0.85em;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.gt-app button.tm-step {
+  padding: 2px 0;
+}
+
+.gt-app button.tm-now-button {
+  padding: 3px 0;
+  font-size: 0.85em;
+}
+
+.gt-app button.tm-now-button.on {
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+}

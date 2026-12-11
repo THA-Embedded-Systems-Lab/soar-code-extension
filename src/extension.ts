@@ -4,6 +4,7 @@ import * as fs from 'fs';
 import { ProjectLoader } from './server/projectLoader.js';
 import { findEntryScript, findLoaderScript } from './layout/layoutPaths.js';
 import { WorkingMemoryPanel } from './debug/workingMemoryPanel.js';
+import { GoldTracePanel } from './goldTrace/goldTracePanel.js';
 import { DEFAULT_SOAR_PORT, platformSettingSuffix } from './debug/soarProcessLauncher.js';
 import * as lspClient from './client/lspClient.js';
 import { DatamapTreeProvider, DatamapTreeItem } from './datamap/datamapTreeProvider.js';
@@ -1249,6 +1250,17 @@ export async function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push(
     vscode.commands.registerCommand('soar.checkProject', async () => {
       await checkProject(layoutProvider);
+    })
+  );
+
+  let goldTraceOutput: vscode.OutputChannel | undefined;
+  context.subscriptions.push(
+    vscode.commands.registerCommand('soar.showGoldTraceViewer', () => {
+      if (!goldTraceOutput) {
+        goldTraceOutput = vscode.window.createOutputChannel('Soar Gold Trace Viewer');
+        context.subscriptions.push(goldTraceOutput);
+      }
+      GoldTracePanel.show(context.extensionUri, goldTraceOutput);
     })
   );
 

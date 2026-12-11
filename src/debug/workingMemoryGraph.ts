@@ -34,6 +34,22 @@ export interface WorkingMemoryGraphOptions {
    * button on the row. Default true.
    */
   foldEmpty?: boolean;
+  /** Node kinds that override the derived ones, e.g. `lti` for the nodes of semantic memory. */
+  kinds?: Readonly<Record<string, GraphNodeKind>>;
+  /** Further identifiers to start from, after the states / `rootIds`: e.g. long-term identifiers. */
+  extraSeeds?: readonly string[];
+  /**
+   * `instance` edges from an identifier to the long-term identifier it is an instance of
+   * (`{ L7: '@4' }`); drawn only when both are in the graph, as a synthetic row of the instance.
+   */
+  links?: Readonly<Record<string, string>>;
+  /** A node's title without its `^name`; defaults to the identifier. */
+  titleOf?: (id: string) => string;
+}
+
+/** The row id of an `instance` edge; no WME has the attribute `@instance`. */
+export function instanceRowId(id: string, lti: string): string {
+  return `${id}::@instance::${lti}`;
 }
 
 export function buildWorkingMemoryGraph(
@@ -52,7 +68,7 @@ export function buildWorkingMemoryGraph(
   }
 
   const stateIndex = new Map(snapshot.states.map((id, i) => [id, i]));
-  const seeds = snapshot.rootIds ?? snapshot.states;
+  const seeds = [...(snapshot.rootIds ?? snapshot.states), ...(options.extraSeeds ?? [])];
   const foldEmpty = options.foldEmpty ?? true;
   const rootId = seeds[0] ?? '';
 
@@ -60,6 +76,10 @@ export function buildWorkingMemoryGraph(
     bySource.get(id)?.find(w => w.attr === 'name' && w.valtype !== 'id')?.value;
 
   const kindOf = (id: string): GraphNodeKind => {
+    const given = options.kinds?.[id];
+    if (given) {
+      return given;
+    }
     const stateRank = stateIndex.get(id);
     if (stateRank === 0) {
       return 'state';
@@ -145,12 +165,29 @@ export function buildWorkingMemoryGraph(
       }
       rows.push(row);
     }
+    const lti = options.links?.[id];
+    if (lti && lti !== id && (bySource.has(lti) || seeds.includes(lti))) {
+      const rowId = instanceRowId(id, lti);
+      rows.push({
+        id: rowId,
+        name: 'instance of',
+        valueType: 'SOAR_ID',
+        toId: lti,
+        valueLabel: '',
+        synthetic: true,
+        targetId: lti,
+        edgeKind: 'instance',
+      });
+      edges.push({ id: rowId, source: id, target: lti, kind: 'instance' });
+      enqueue(lti);
+    }
 
     const kind = kindOf(id);
     const name = nameOf(id);
+    const label = options.titleOf?.(id) ?? id;
     const node: GraphNode = {
       id,
-      title: name ? `${id} · ${name}` : id,
+      title: name ? `${label} · ${name}` : label,
       kind,
       rows,
       targets: [],
