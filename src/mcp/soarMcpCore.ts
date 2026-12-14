@@ -461,8 +461,10 @@ export class SoarMcpCore {
     const port = this.normalizePort(input.port);
     const requestedAgent = input.agent?.trim();
 
+    // A closed socket (the kernel restarted) leaves the client and the session behind: reconnect
+    // then too, not only for a new host or port, or every later connect fails with "not connected".
     const reconnectNeeded =
-      !this.debugClient ||
+      !this.debugClient?.isConnected() ||
       !this.debugSession ||
       this.debugSession.host !== host ||
       this.debugSession.port !== port;
@@ -517,7 +519,7 @@ export class SoarMcpCore {
     currentAgent: string | null;
     soarCycleExecuting: boolean;
   }> {
-    if (!this.debugClient || !this.debugSession) {
+    if (!this.debugClient?.isConnected() || !this.debugSession) {
       return {
         running: false,
         host: null,

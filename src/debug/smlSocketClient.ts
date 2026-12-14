@@ -229,6 +229,11 @@ export class SmlSocketClient {
     });
   }
 
+  /** False before connect() and once the socket closed (e.g. the kernel exited). */
+  public isConnected(): boolean {
+    return this.socket !== undefined && !this.socket.destroyed;
+  }
+
   /** Subscribe to kernel-initiated calls (registered events, e.g. `after-propose-phase`). */
   public onIncomingCall(listener: (message: SmlMessage) => void): () => void {
     this.callListeners.add(listener);

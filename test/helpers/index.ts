@@ -41,6 +41,7 @@ import '../mcp/helpers/promote-operator.test.js';
 import '../mcp/helpers/print-target.test.js';
 import '../mcp/helpers/explain-operator.test.js';
 import '../mcp/helpers/ask-agent.test.js';
+import '../mcp/helpers/agent-connect.test.js';
 import '../debug/soar-process-launcher.test.js';
 import '../debug/soar-smoke.test.js';
 import '../debug/working-memory.test.js';
