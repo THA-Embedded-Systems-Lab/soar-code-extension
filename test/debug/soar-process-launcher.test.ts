@@ -9,6 +9,7 @@ import {
   buildSoarArgs,
   launchSoarProcess,
   platformSettingSuffix,
+  quoteSoarWord,
   waitForPort,
 } from '../../src/debug/soarProcessLauncher.js';
 
@@ -16,8 +17,21 @@ suite('soarProcessLauncher', () => {
   test('builds default args', () => {
     assert.deepStrictEqual(
       buildSoarArgs({ executable: 'soar', sourceFile: '/a/b/_firstload.soar' }),
-      ['-l', '-n', '-p', '12121', '-s', '/a/b/_firstload.soar']
+      ['-l', '-n', '-p', '12121', '-s', '"/a/b/_firstload.soar"']
     );
+  });
+
+  test('quotes the source file for the Soar command line (spaces, backslashes, quotes)', () => {
+    // The CLI runs `source <file>` unquoted, so the path must already be one Soar word.
+    assert.strictEqual(
+      quoteSoarWord('/home/u/Soar Projects/a.soar'),
+      '"/home/u/Soar Projects/a.soar"'
+    );
+    assert.strictEqual(
+      quoteSoarWord('C:\\Users\\Jo Doe\\a.soar'),
+      '"C:\\\\Users\\\\Jo Doe\\\\a.soar"'
+    );
+    assert.strictEqual(quoteSoarWord('/x/say "hi".soar'), '"/x/say \\"hi\\".soar"');
   });
 
   test('honors listen=false, port and extra args', () => {
@@ -28,7 +42,7 @@ suite('soarProcessLauncher', () => {
       port: 4000,
       extraArgs: ['-q'],
     });
-    assert.deepStrictEqual(args, ['-n', '-p', '4000', '-s', '/x.soar', '-q']);
+    assert.deepStrictEqual(args, ['-n', '-p', '4000', '-s', '"/x.soar"', '-q']);
   });
 
   test('rejects relative source file and bad port', () => {

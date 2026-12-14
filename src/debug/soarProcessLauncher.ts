@@ -35,6 +35,17 @@ export function platformSettingSuffix(platform: NodeJS.Platform): 'macos' | 'lin
   return 'linux';
 }
 
+/**
+ * Quotes a value as one word of a Soar command line. The CLI turns `-s <file>` into the command
+ * `source <file>` without quoting it, and Soar's tokenizer (`Core/shared/tokenizer.h`) splits
+ * unquoted words at whitespace and drops backslashes as escapes. Inside double quotes only
+ * backslash escapes apply, so escaping `\` and `"` keeps paths with spaces and Windows
+ * backslashes intact.
+ */
+export function quoteSoarWord(value: string): string {
+  return `"${value.replace(/[\\"]/g, c => `\\${c}`)}"`;
+}
+
 /** Validates options and builds the argv for the soar executable. Throws on invalid input. */
 export function buildSoarArgs(options: SoarLaunchOptions): string[] {
   if (!options.sourceFile || !path.isAbsolute(options.sourceFile)) {
@@ -51,7 +62,7 @@ export function buildSoarArgs(options: SoarLaunchOptions): string[] {
   if (options.noColor ?? true) {
     args.push('-n');
   }
-  args.push('-p', String(port), '-s', options.sourceFile);
+  args.push('-p', String(port), '-s', quoteSoarWord(options.sourceFile));
   if (options.extraArgs) {
     args.push(...options.extraArgs);
   }
