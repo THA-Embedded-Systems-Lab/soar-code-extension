@@ -7,7 +7,16 @@
  * only shows it and posts what the user does.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { createRoot } from 'react-dom/client';
 import { ReactFlowProvider } from '@xyflow/react';
 import type { DatamapGraph, GraphRow } from '../datamap/datamapGraph.js';
@@ -79,6 +88,59 @@ function viewLabel(view: GoldView, episodes: number, cycle: number): string {
     : `Episode ${view} of ${episodes}: the state after cycle ${view}`;
 }
 
+/** A fact of the item's gold trace: its name and whether its forms are key elements. */
+interface Fact {
+  name: string;
+  key: boolean;
+}
+
+/** The facts of the item on screen, for every list that can add an element to one. */
+const FactsContext = createContext<readonly Fact[]>([]);
+
+/** The facts of a gold trace in its order, from the annotated elements. */
+function factsOf(gold: readonly GoldElementView[]): Fact[] {
+  const facts: Fact[] = [];
+  for (const g of gold) {
+    if (g.fact && g.kind !== 'anchor' && !facts.some(f => f.name === g.fact)) {
+      facts.push({ name: g.fact, key: g.kind === 'key' });
+    }
+  }
+  return facts;
+}
+
+/** A menu that makes an element one more form of a fact of the trace (gold.py's `add_to_fact`). */
+function FactPicker({
+  element,
+  except,
+}: {
+  element: Record<string, unknown>;
+  except?: string | null;
+}) {
+  const facts = useContext(FactsContext).filter(f => f.name !== except);
+  if (facts.length === 0) {
+    return null;
+  }
+  return (
+    <select
+      className="gt-fact-picker"
+      value=""
+      title="Add it to the gold trace as one more form of a fact: a key element if the fact's forms are"
+      onChange={e => {
+        if (e.target.value) {
+          post({ type: 'addToFact', element, fact: e.target.value });
+        }
+      }}
+    >
+      <option value="">→ fact</option>
+      {facts.map(f => (
+        <option key={f.name} value={f.name}>
+          {f.key ? '★' : '•'} {f.name}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 /** Buttons that add an element of a list (decision log, rules, datamap, preferences). */
 function AddButtons({
   element,
@@ -109,6 +171,7 @@ function AddButtons({
       >
         +
       </button>
+      <FactPicker element={element} />
     </span>
   );
 }
@@ -270,6 +333,11 @@ function GoldList({ item, onEdit }: { item: GoldItemView; onEdit: (g: GoldElemen
         {g.text}
       </span>
       {g.added && <span className="gt-added">added</span>}
+      {g.kind === 'anchor' && item.writable && (
+        <span className="gt-el-actions">
+          <FactPicker element={g.element} />
+        </span>
+      )}
       {g.kind !== 'anchor' && item.writable && (
         <span className="gt-el-actions">
           <button
@@ -284,6 +352,7 @@ function GoldList({ item, onEdit }: { item: GoldItemView; onEdit: (g: GoldElemen
           >
             {g.kind === 'key' ? '☆' : '★'}
           </button>
+          <FactPicker element={g.element} except={g.fact} />
           <button title="Edit (replace it)" onClick={() => onEdit(g)}>
             ✎
           </button>
@@ -455,6 +524,8 @@ function AddPanel({
   const [type, setType] = useState('wme');
   const [fields, setFields] = useState<Record<string, string>>({});
   const [key, setKey] = useState(false);
+  const [fact, setFact] = useState('');
+  const facts = useContext(FactsContext);
   const [ruleQuery, setRuleQuery] = useState('');
   const [dmQuery, setDmQuery] = useState('');
   const [openRule, setOpenRule] = useState<string | null>(null);
@@ -484,6 +555,12 @@ function AddPanel({
     setRuleQuery('');
     setDmQuery('');
   }, [agent]);
+  // The facts are the item's: a fact of another item is no choice.
+  useEffect(() => {
+    if (fact && !facts.some(f => f.name === fact)) {
+      setFact('');
+    }
+  }, [facts, fact]);
 
   const spec = schema[type] ?? { required: [], optional: [] };
   const submit = () => {
@@ -499,6 +576,8 @@ function AddPanel({
       if (replacing) {
         post({ type: 'replaceElement', identity: replacing.identity, element });
         onDoneReplacing();
+      } else if (fact) {
+        post({ type: 'addToFact', element, fact });
       } else {
         post({ type: 'addElement', element, key });
       }
@@ -544,8 +623,26 @@ function AddPanel({
           ))}
           {!replacing && (
             <label className="gt-check">
-              <input type="checkbox" checked={key} onChange={e => setKey(e.target.checked)} /> key
-              element
+              <input
+                type="checkbox"
+                checked={fact ? (facts.find(f => f.name === fact)?.key ?? false) : key}
+                disabled={!!fact}
+                onChange={e => setKey(e.target.checked)}
+              />{' '}
+              key element
+            </label>
+          )}
+          {!replacing && facts.length > 0 && (
+            <label title="Add it as one more form of a fact of the trace; the fact decides whether it is a key element">
+              form of the fact
+              <select value={fact} onChange={e => setFact(e.target.value)}>
+                <option value="">none (an element of its own)</option>
+                {facts.map(f => (
+                  <option key={f.name} value={f.name}>
+                    {f.key ? '★' : '•'} {f.name}
+                  </option>
+                ))}
+              </select>
             </label>
           )}
           {formError && <div className="gt-error">{formError}</div>}
@@ -1023,122 +1120,128 @@ function App() {
     [item]
   );
   const here = timeline?.ticks[view === 'now' ? 'now' : String(view)];
+  const facts = useMemo(() => factsOf(item?.gold ?? []), [item]);
 
   return (
-    <div className="gt-app">
-      <aside className="gt-drawer">
-        <ItemPicker items={items} current={item?.id} />
-        {item && (
-          <div className="gt-scroll">
-            <ItemCard item={item} />
-            <Section
-              title={`Gold trace (${item.gold.filter(g => g.kind !== 'anchor').length})`}
-              extra={
-                <button title="Read everything again" onClick={() => post({ type: 'refresh' })}>
-                  ↻
-                </button>
-              }
-            >
-              <GoldList item={item} onEdit={setReplacing} />
-            </Section>
-            {decisions && (
-              <Section title={`Decision log, cycle ${decisions.n}`}>
-                <CycleLog
-                  n={decisions.n}
-                  decisions={decisions.decisions}
-                  goldIds={goldIds}
+    <FactsContext.Provider value={facts}>
+      <div className="gt-app">
+        <aside className="gt-drawer">
+          <ItemPicker items={items} current={item?.id} />
+          {item && (
+            <div className="gt-scroll">
+              <ItemCard item={item} />
+              <Section
+                title={`Gold trace (${item.gold.filter(g => g.kind !== 'anchor').length})`}
+                extra={
+                  <button title="Read everything again" onClick={() => post({ type: 'refresh' })}>
+                    ↻
+                  </button>
+                }
+              >
+                <GoldList item={item} onEdit={setReplacing} />
+              </Section>
+              {decisions && (
+                <Section title={`Decision log, cycle ${decisions.n}`}>
+                  <CycleLog
+                    n={decisions.n}
+                    decisions={decisions.decisions}
+                    goldIds={goldIds}
+                    writable={writable}
+                  />
+                </Section>
+              )}
+              <Section title="Add an element">
+                <AddPanel
+                  schema={schema}
+                  agent={item.agent}
                   writable={writable}
+                  prefill={prefill}
+                  replacing={replacing}
+                  onDoneReplacing={() => setReplacing(null)}
+                  rules={rules}
+                  datamap={datamap}
+                  prefs={prefs}
+                  goldIds={goldIds}
                 />
               </Section>
-            )}
-            <Section title="Add an element">
-              <AddPanel
-                schema={schema}
-                agent={item.agent}
-                writable={writable}
-                prefill={prefill}
-                replacing={replacing}
-                onDoneReplacing={() => setReplacing(null)}
-                rules={rules}
-                datamap={datamap}
-                prefs={prefs}
-                goldIds={goldIds}
-              />
-            </Section>
-          </div>
-        )}
-        <div className="gt-status">
-          {status.busy && <div className="gt-busy">{status.busy}</div>}
-          {status.error && (
-            <div className="gt-error" onClick={() => setStatus(s => ({ ...s, error: undefined }))}>
-              {status.error} <span className="gt-dim">(click to dismiss)</span>
             </div>
           )}
-          {status.done && <div className="gt-done">{status.done}</div>}
-        </div>
-      </aside>
-      <main className="gt-main">
-        <header className="gt-header">
-          <span className="gt-view">{viewLabel(view, episodes, cycle)}</span>
-          {here && here.others.length > 0 && (
-            <span className="gt-others">
-              also in:{' '}
-              {here.others.map(id => (
-                <button
-                  key={id}
-                  className="gt-link"
-                  onClick={() => post({ type: 'selectItem', id })}
-                >
-                  {id}
-                </button>
-              ))}
-            </span>
-          )}
-          <span className="gt-toggles">
-            <label title="Show only the rows of the gold trace and what joins them">
-              <input
-                type="checkbox"
-                checked={traceOnly}
-                onChange={e => setTraceOnly(e.target.checked)}
-              />{' '}
-              trace only
-            </label>
-            {hasSmem && (
-              <label title="Draw semantic memory, with the instances of its long-term identifiers">
+          <div className="gt-status">
+            {status.busy && <div className="gt-busy">{status.busy}</div>}
+            {status.error && (
+              <div
+                className="gt-error"
+                onClick={() => setStatus(s => ({ ...s, error: undefined }))}
+              >
+                {status.error} <span className="gt-dim">(click to dismiss)</span>
+              </div>
+            )}
+            {status.done && <div className="gt-done">{status.done}</div>}
+          </div>
+        </aside>
+        <main className="gt-main">
+          <header className="gt-header">
+            <span className="gt-view">{viewLabel(view, episodes, cycle)}</span>
+            {here && here.others.length > 0 && (
+              <span className="gt-others">
+                also in:{' '}
+                {here.others.map(id => (
+                  <button
+                    key={id}
+                    className="gt-link"
+                    onClick={() => post({ type: 'selectItem', id })}
+                  >
+                    {id}
+                  </button>
+                ))}
+              </span>
+            )}
+            <span className="gt-toggles">
+              <label title="Show only the rows of the gold trace and what joins them">
                 <input
                   type="checkbox"
-                  checked={smem}
-                  onChange={e => post({ type: 'setSmem', on: e.target.checked })}
+                  checked={traceOnly}
+                  onChange={e => setTraceOnly(e.target.checked)}
                 />{' '}
-                semantic memory
+                trace only
               </label>
+              {hasSmem && (
+                <label title="Draw semantic memory, with the instances of its long-term identifiers">
+                  <input
+                    type="checkbox"
+                    checked={smem}
+                    onChange={e => post({ type: 'setSmem', on: e.target.checked })}
+                  />{' '}
+                  semantic memory
+                </label>
+              )}
+            </span>
+          </header>
+          <div className={`gt-canvas tm-recede-${recede % 2}`}>
+            {graph ? (
+              <ReactFlowProvider>
+                <GraphCanvas
+                  graph={graph}
+                  usage={null}
+                  settings={settings}
+                  marks={marks}
+                  traceOnly={traceOnly}
+                  rowActions={rowActions}
+                  onRowAction={onRowAction}
+                  focus={focus}
+                  onSelectionChange={onSelectionChange}
+                />
+              </ReactFlowProvider>
+            ) : (
+              <div className="empty">{status.busy ?? 'Pick an item.'}</div>
             )}
-          </span>
-        </header>
-        <div className={`gt-canvas tm-recede-${recede % 2}`}>
-          {graph ? (
-            <ReactFlowProvider>
-              <GraphCanvas
-                graph={graph}
-                usage={null}
-                settings={settings}
-                marks={marks}
-                traceOnly={traceOnly}
-                rowActions={rowActions}
-                onRowAction={onRowAction}
-                focus={focus}
-                onSelectionChange={onSelectionChange}
-              />
-            </ReactFlowProvider>
-          ) : (
-            <div className="empty">{status.busy ?? 'Pick an item.'}</div>
-          )}
-        </div>
-      </main>
-      {timeline && timeline.episodes > 0 && (
-        <EpisodeBar timeline={timeline} view={view} onSelect={selectView} />
-      )}
-    </div>
+          </div>
+        </main>
+        {timeline && timeline.episodes > 0 && (
+          <EpisodeBar timeline={timeline} view={view} onSelect={selectView} />
+        )}
+      </div>
+    </FactsContext.Provider>
   );
 }
 

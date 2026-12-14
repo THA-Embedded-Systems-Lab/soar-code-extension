@@ -280,8 +280,21 @@
 }
 
 .gt-el:hover .gt-el-actions,
-.gt-el:hover .gt-add-buttons {
+.gt-el:hover .gt-add-buttons,
+.gt-el:focus-within .gt-el-actions,
+.gt-el:focus-within .gt-add-buttons {
   display: inline-flex;
+}
+
+/* the menu that makes an element a form of a fact; open, it keeps the row's actions shown (focus-within) */
+.gt-fact-picker {
+  font-size: 0.8em;
+  max-width: 9em;
+  padding: 0 2px;
+  color: var(--vscode-dropdown-foreground);
+  background: var(--vscode-dropdown-background);
+  border: 1px solid var(--vscode-dropdown-border, var(--vscode-panel-border));
+  border-radius: 2px;
 }
 
 .gt-fact {

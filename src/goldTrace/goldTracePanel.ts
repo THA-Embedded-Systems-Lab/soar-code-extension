@@ -30,6 +30,7 @@ type FromWebview =
   | { type: 'group'; identities: string[]; fact: string; key: boolean | null }
   | { type: 'ungroup'; identities: string[] }
   | { type: 'addElement'; element: Record<string, unknown>; key: boolean }
+  | { type: 'addToFact'; element: Record<string, unknown>; fact: string }
   | { type: 'replaceElement'; identity: string; element: Record<string, unknown> }
   | { type: 'searchRules'; query: string }
   | { type: 'searchDatamap'; query: string }
@@ -196,6 +197,12 @@ export class GoldTracePanel {
           'add',
           { element: message.element, key: message.key },
           message.key ? 'added as a key element' : 'added'
+        );
+      case 'addToFact':
+        return this.edit(
+          'add_to_fact',
+          { element: message.element, fact: message.fact },
+          `a form of the fact ${message.fact}`
         );
       case 'replaceElement':
         return this.edit(
