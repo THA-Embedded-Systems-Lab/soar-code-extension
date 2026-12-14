@@ -5,6 +5,7 @@
  */
 
 import * as assert from 'assert';
+import * as path from 'path';
 import { buildDatamapGraph } from '../../../../src/datamap/datamapGraph.js';
 import { DMVertex, LayoutNode, ProjectContext } from '../../../../src/server/visualSoarProject.js';
 
@@ -156,13 +157,15 @@ suite('buildDatamapGraph', () => {
 
     const graph = buildDatamapGraph(ctx);
     const paths = (id: string) => graph.nodes.find(n => n.id === id)!.targets.map(t => t.path);
+    // Targets are native paths (backslashes on Windows), so build the expected ones the same way.
+    const p = (...segments: string[]) => path.join('/p', ...segments);
     // Same operator name in two states resolves to each state's own file.
-    assert.deepStrictEqual(paths('opR'), ['/p/agent/solve.soar']);
-    assert.deepStrictEqual(paths('opS'), ['/p/agent/big-op/solve.soar']);
+    assert.deepStrictEqual(paths('opR'), [p('agent', 'solve.soar')]);
+    assert.deepStrictEqual(paths('opS'), [p('agent', 'big-op', 'solve.soar')]);
     // A high-level operator: its file lives beside it, its folder holds the substate.
-    assert.deepStrictEqual(paths('opB'), ['/p/agent/big-op.soar', '/p/agent/big-op']);
-    assert.deepStrictEqual(paths('sub'), ['/p/agent/big-op.soar', '/p/agent/big-op']);
-    assert.deepStrictEqual(paths('root'), ['/p/agent']);
+    assert.deepStrictEqual(paths('opB'), [p('agent', 'big-op.soar'), p('agent', 'big-op')]);
+    assert.deepStrictEqual(paths('sub'), [p('agent', 'big-op.soar'), p('agent', 'big-op')]);
+    assert.deepStrictEqual(paths('root'), [p('agent')]);
     assert.strictEqual(graph.nodes.find(n => n.id === 'opB')!.targets[1].kind, 'folder');
   });
 });
