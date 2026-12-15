@@ -106,6 +106,12 @@ Code. Its tools fall into three main categories:
 - **Project Structure**: query and modify the layout (operators, files, folders)
 - **Agent Runtime**: connect to and control a running Soar kernel
 
+For background on the MCP server, see:
+
+> Wray, R. E., Schmidt, M., & Jones, S. J. (2026).
+> [Developer-on-the-Loop: Engineering Cognitive Systems with Coding Agents.](https://hal.science/hal-05691375)
+> _Advances in Cognitive Systems (ACS), Edinburgh, UK._
+
 ## Screenshots
 
 ### Commands
