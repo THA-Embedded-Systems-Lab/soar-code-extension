@@ -6,6 +6,7 @@ import * as assert from 'assert';
 import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
+import { ACTIVE_PROJECT_LOADER_COMMAND } from '../../src/debug/soarSmlDebugAdapter.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const manifest = JSON.parse(fs.readFileSync(path.resolve(here, '../../package.json'), 'utf8'));
@@ -30,5 +31,11 @@ suite('launch.json templates', () => {
   test('"Start Agent" keeps ${workspaceFolder} and points to a loader script', () => {
     // _firstload.soar only holds settings: sourcing it alone loads no productions.
     assert.strictEqual(inserted('Soar: Start Agent'), '${workspaceFolder}/my-agent.soar');
+  });
+
+  test('"Start Active Project" uses the loader command, as snippet and initial configuration', () => {
+    const expected = `\${command:${ACTIVE_PROJECT_LOADER_COMMAND}}`;
+    assert.strictEqual(inserted('Soar: Start Active Project'), expected);
+    assert.strictEqual(soarDebugger.initialConfigurations[0].sourceFile, expected);
   });
 });

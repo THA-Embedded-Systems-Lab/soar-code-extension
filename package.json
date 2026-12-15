@@ -123,7 +123,7 @@
               },
               "sourceFile": {
                 "type": "string",
-                "description": "File to source on start (-s), as an absolute path; variables such as ${workspaceFolder} work. When set, the extension starts the local Soar installation (see soar-dev-tools.executablePath.*) and connects to it."
+                "description": "File to source on start (-s), as an absolute path; variables such as ${workspaceFolder} work. Use ${command:soar.activeProjectLoader} for the active Soar project. When set, the extension starts the local Soar installation (see soar-dev-tools.executablePath.*) and connects to it."
               },
               "soarExecutable": {
                 "type": "string",
@@ -161,6 +161,12 @@
           {
             "type": "soar-sml",
             "request": "launch",
+            "name": "Soar: Start Active Project",
+            "sourceFile": "${command:soar.activeProjectLoader}"
+          },
+          {
+            "type": "soar-sml",
+            "request": "launch",
             "name": "Soar: Connect SML Socket",
             "host": "127.0.0.1",
             "port": 12121,
@@ -184,6 +190,21 @@
               "printDepth": 2,
               "printTree": true,
               "stopOnEntry": true
+            }
+          },
+          {
+            "label": "Soar: Start Active Project",
+            "description": "Start a local Soar installation with the active Soar project and attach",
+            "body": {
+              "type": "soar-sml",
+              "request": "launch",
+              "name": "Soar: Start Active Project",
+              "sourceFile": "^\"\\${command:soar.activeProjectLoader}\"",
+              "workingMemoryViews": [
+                "print i1 -d 5",
+                "print <o> -d 3",
+                "print <s> -d 3"
+              ]
             }
           },
           {

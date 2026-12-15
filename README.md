@@ -361,8 +361,26 @@ launch configuration:
 }
 ```
 
-Add `sourceFile` to have the configuration start Soar itself instead, for example
-`"sourceFile": "${workspaceFolder}/my-agent.soar"`.
+#### Start an Agent from launch.json
+
+Add `sourceFile` to a launch configuration to have it start Soar instead of
+connecting to a running kernel. To start the active project:
+
+```json
+{
+  "type": "soar-sml",
+  "request": "launch",
+  "name": "Soar: Start Active Project",
+  "sourceFile": "${command:soar.activeProjectLoader}"
+}
+```
+
+To start a specific agent, use its loader script, for example
+`"sourceFile": "${workspaceFolder}/my-agent.soar"`. Both are also offered as
+templates when you add a configuration to `launch.json`.
+
+Without a `launch.json`, pressing `F5` in a `.soar` file starts the active
+project if the path of the Soar CLI is set.
 
 The agent uses port 12121, or any free port if that one is taken. Set `port` to
 require a specific one.

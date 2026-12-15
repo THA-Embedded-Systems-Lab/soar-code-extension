@@ -25,11 +25,12 @@ import { loadSoarIgnore, isIgnoredByPatterns, SOAR_IGNORE_FILENAME } from './lay
 import { Ignore } from 'ignore';
 import { SoarParser } from './server/soarParser.js';
 import { ProjectContext } from './server/visualSoarProject.js';
-import { ProjectManager } from './projectManager.js';
+import { ProjectManager, SoarProjectInfo } from './projectManager.js';
 import { SourceScriptAnalyzer } from './server/sourceScriptParser.js';
 import { getUndoManager, resetUndoManager, UndoManager } from './layout/undoManager.js';
 import { ensureWorkspaceMcpRegistration } from './mcp/mcpRegistration.js';
 import {
+  ACTIVE_PROJECT_LOADER_COMMAND,
   SoarSmlDebugAdapterDescriptorFactory,
   SoarSmlDebugConfigurationProvider,
 } from './debug/soarSmlDebugAdapter.js';
@@ -69,6 +70,8 @@ export async function activate(context: vscode.ExtensionContext) {
   // Initialize project manager
   projectManager = ProjectManager.getInstance(context);
   context.subscriptions.push(projectManager);
+  // Settles once startup discovery, then the latest project (re)load, is done
+  let projectReady: Promise<unknown> = Promise.resolve();
 
   // Initialize validator and parser
   validator = new DatamapValidator();
@@ -82,6 +85,64 @@ export async function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push(debugConfigurationProvider);
   context.subscriptions.push(
     vscode.debug.registerDebugConfigurationProvider('soar-sml', debugConfigurationProvider)
+  );
+  /**
+   * The script that starts the active project's agent. Asks for a project when none is active and
+   * for a file when the project has no loader script; no `sourceFile` means the user cancelled.
+   */
+  const resolveAgentSource = async (): Promise<{
+    project?: SoarProjectInfo;
+    sourceFile?: string;
+  }> => {
+    await projectReady;
+    // Selected project first; with none selected, let the user pick one (auto-selects when
+    // only one exists). The agent is loaded through <project>.soar next to its .vsa.json.
+    const active =
+      projectManager.getActiveProject() ?? (await projectManager.showProjectSelector());
+    let sourceFile: string | undefined;
+    if (active) {
+      const projectDir = path.dirname(active.projectFile);
+      // `<project>.soar` next to the .vsa.json loads everything; `_firstload.soar` alone does not.
+      sourceFile = findLoaderScript(active.projectFile);
+      try {
+        if (!sourceFile) {
+          const loaded = await new ProjectLoader().loadProject(active.projectFile);
+          sourceFile = findEntryScript(loaded.project, projectDir);
+        }
+      } catch (error) {
+        console.error('Failed to load project for entry script lookup:', error);
+      }
+      // Fallback for projects whose layout has no _firstload.soar entry.
+      const sibling = path.join(projectDir, '_firstload.soar');
+      if ((!sourceFile || !fs.existsSync(sourceFile)) && fs.existsSync(sibling)) {
+        sourceFile = sibling;
+      }
+      if (sourceFile && !fs.existsSync(sourceFile)) {
+        sourceFile = undefined;
+      }
+      if (!sourceFile) {
+        vscode.window.showWarningMessage(
+          `No loader script (<project>.soar) found for ${active.displayName}. Pick the file to source.`
+        );
+      }
+    }
+    if (!sourceFile) {
+      const picked = await vscode.window.showOpenDialog({
+        canSelectMany: false,
+        openLabel: 'Source this file on Soar start',
+        filters: { Soar: ['soar'] },
+        defaultUri: active ? vscode.Uri.file(path.dirname(active.projectFile)) : undefined,
+      });
+      sourceFile = picked?.[0]?.fsPath;
+    }
+    return { project: active ?? undefined, sourceFile };
+  };
+  context.subscriptions.push(
+    // Not in the Command Palette: launch configurations use it as a `${command:...}` variable.
+    vscode.commands.registerCommand(
+      ACTIVE_PROJECT_LOADER_COMMAND,
+      async () => (await resolveAgentSource()).sourceFile
+    )
   );
   context.subscriptions.push(
     vscode.commands.registerCommand('soar.startAgentAndDebug', async () => {
@@ -101,59 +162,18 @@ export async function activate(context: vscode.ExtensionContext) {
         return;
       }
 
-      // Selected project first; with none selected, let the user pick one (auto-selects when
-      // only one exists). The agent is loaded through <project>.soar next to its .vsa.json.
-      const active =
-        projectManager.getActiveProject() ?? (await projectManager.showProjectSelector());
-      let sourceFile: string | undefined;
-      if (active) {
-        const projectDir = path.dirname(active.projectFile);
-        // `<project>.soar` next to the .vsa.json loads everything; `_firstload.soar` alone does not.
-        sourceFile = findLoaderScript(active.projectFile);
-        try {
-          if (!sourceFile) {
-            const loaded = await new ProjectLoader().loadProject(active.projectFile);
-            sourceFile = findEntryScript(loaded.project, projectDir);
-          }
-        } catch (error) {
-          console.error('Failed to load project for entry script lookup:', error);
-        }
-        // Fallback for projects whose layout has no _firstload.soar entry.
-        const sibling = path.join(projectDir, '_firstload.soar');
-        if ((!sourceFile || !fs.existsSync(sourceFile)) && fs.existsSync(sibling)) {
-          sourceFile = sibling;
-        }
-        if (sourceFile && !fs.existsSync(sourceFile)) {
-          sourceFile = undefined;
-        }
-        if (!sourceFile) {
-          vscode.window.showWarningMessage(
-            `No loader script (<project>.soar) found for ${active.displayName}. Pick the file to source.`
-          );
-        }
-      }
-      if (!sourceFile) {
-        const picked = await vscode.window.showOpenDialog({
-          canSelectMany: false,
-          openLabel: 'Source this file on Soar start',
-          filters: { Soar: ['soar'] },
-          defaultUri: active ? vscode.Uri.file(path.dirname(active.projectFile)) : undefined,
-        });
-        sourceFile = picked?.[0]?.fsPath;
-      }
+      const { project, sourceFile } = await resolveAgentSource();
       if (!sourceFile) {
         return;
       }
 
-      await vscode.debug.startDebugging(active?.workspaceFolder, {
+      await vscode.debug.startDebugging(project?.workspaceFolder, {
         type: 'soar-sml',
         request: 'launch',
-        name: active ? `Soar: ${active.displayName}` : 'Soar: Start Agent',
+        name: project ? `Soar: ${project.displayName}` : 'Soar: Start Agent',
         sourceFile,
         listen: true,
-        workingMemoryViews: vscode.workspace
-          .getConfiguration('soar-dev-tools')
-          .get<string[]>('workingMemory.defaultViews', []),
+        workingMemoryViews: SoarSmlDebugConfigurationProvider.getDefaultViews(),
       });
     })
   );
@@ -755,8 +775,6 @@ export async function activate(context: vscode.ExtensionContext) {
 
   // Track the current project to avoid resetting undo on reload
   let currentProjectFile: string | null = null;
-  // Settles once startup discovery, then the latest project (re)load, is done
-  let projectReady: Promise<unknown> = Promise.resolve();
 
   const projectChangeDisposable = projectManager.onDidChangeActiveProject(project => {
     if (project) {

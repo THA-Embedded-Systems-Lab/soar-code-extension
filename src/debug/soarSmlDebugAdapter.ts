@@ -1455,6 +1455,12 @@ export class SoarSmlDebugAdapterDescriptorFactory implements vscode.DebugAdapter
   }
 }
 
+/**
+ * Returns the loader script of the active project. Meant for launch.json:
+ * `"sourceFile": "${command:soar.activeProjectLoader}"`.
+ */
+export const ACTIVE_PROJECT_LOADER_COMMAND = 'soar.activeProjectLoader';
+
 export class SoarSmlDebugConfigurationProvider
   implements vscode.DebugConfigurationProvider, vscode.Disposable
 {
@@ -1489,6 +1495,13 @@ export class SoarSmlDebugConfigurationProvider
       .trim();
   }
 
+  /** `print` commands opened as working memory graphs (`soar-dev-tools.workingMemory.defaultViews`). */
+  public static getDefaultViews(): string[] {
+    return vscode.workspace
+      .getConfiguration('soar-dev-tools')
+      .get<string[]>('workingMemory.defaultViews', []);
+  }
+
   /** Summarizes the CLI's `source` result: "Total: N productions sourced." or a warning. */
   private reportSourcing(log: AgentLog, startupOutput: string): void {
     const total = /Total:\s*(\d+)\s+productions sourced/.exec(startupOutput);
@@ -1507,11 +1520,27 @@ export class SoarSmlDebugConfigurationProvider
     }
   }
 
-  /** Runs before VS Code expands `${...}`, so it only fills in what is missing. */
+  /**
+   * Runs before VS Code expands `${...}`, so it only fills in what is missing. F5 without a
+   * launch.json starts the active project if a Soar executable is configured, else it connects.
+   */
   public resolveDebugConfiguration(
     _folder: vscode.WorkspaceFolder | undefined,
     config: vscode.DebugConfiguration
   ): vscode.DebugConfiguration {
+    if (
+      !config.request &&
+      !config.name &&
+      SoarSmlDebugConfigurationProvider.getConfiguredExecutable()
+    ) {
+      return {
+        type: 'soar-sml',
+        request: 'launch',
+        name: 'Soar: Start Active Project',
+        sourceFile: `\${command:${ACTIVE_PROJECT_LOADER_COMMAND}}`,
+        workingMemoryViews: SoarSmlDebugConfigurationProvider.getDefaultViews(),
+      };
+    }
     return {
       ...config,
       type: 'soar-sml',

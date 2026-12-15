@@ -116,4 +116,23 @@ suite('Starting an agent from a launch configuration', function () {
     );
     assert.strictEqual(file, loader);
   });
+
+  test('the "Start Active Project" configuration sources the active project', async () => {
+    const { debuggers } = vscode.extensions.getExtension('tha-embedded-systems-lab.soar-dev-tools')!
+      .packageJSON.contributes;
+    const config = debuggers[0].initialConfigurations[0];
+    assert.strictEqual(config.name, 'Soar: Start Active Project');
+
+    const file = await sourcedFile(() => vscode.debug.startDebugging(folder, config));
+    assert.strictEqual(file, loader);
+  });
+
+  test('F5 without a launch.json starts the active project', async () => {
+    assert.ok(!fs.existsSync(path.join(folder.uri.fsPath, '.vscode', 'launch.json')));
+    await vscode.window.showTextDocument(vscode.Uri.file(loader));
+    const file = await sourcedFile(() =>
+      vscode.commands.executeCommand('workbench.action.debug.start')
+    );
+    assert.strictEqual(file, loader);
+  });
 });

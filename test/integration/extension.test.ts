@@ -179,11 +179,12 @@ suite('Extension Integration Tests', () => {
       assert.strictEqual(graphTabs()[0].group.viewColumn, column, 'Graph should stay in place');
     });
 
-    // Last: it replaces the workspace's project file.
+    // Last: it leaves no project active.
     test('viewing the datamap with no active project launches the project selector', async () => {
       const projectFile = path.join(workspaceUri.fsPath, 'BW-Hierarchical.vsa.json');
       const activeState = path.join(workspaceUri.fsPath, '.vscode', 'soar-active-project.json');
       assert.ok(fs.existsSync(activeState), 'A project should be active before');
+      const projectContent = fs.readFileSync(projectFile);
       for (const name of ['first', 'second']) {
         fs.copyFileSync(projectFile, path.join(workspaceUri.fsPath, `${name}.vsa.json`));
       }
@@ -220,6 +221,15 @@ suite('Extension Integration Tests', () => {
         assert.deepStrictEqual(offered, [], 'No selector once a project is active');
       } finally {
         window.showQuickPick = showQuickPick;
+        // Back to the original project, with none active once `second` is gone.
+        fs.writeFileSync(projectFile, projectContent);
+        const wasActive = fs.existsSync(activeState);
+        for (const name of ['first', 'second']) {
+          fs.rmSync(path.join(workspaceUri.fsPath, `${name}.vsa.json`), { force: true });
+        }
+        while (wasActive && fs.existsSync(activeState)) {
+          await new Promise(resolve => setTimeout(resolve, 50));
+        }
       }
     });
   });
