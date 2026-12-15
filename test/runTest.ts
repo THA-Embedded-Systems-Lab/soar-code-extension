@@ -34,6 +34,9 @@ async function main() {
         '--disable-gpu',
         '--no-sandbox',
         '--disable-dev-shm-usage',
+        // No window on Linux: webviews stop rendering while their window is hidden, which made
+        // the graph tests time out depending on what else was on screen.
+        ...(process.platform === 'linux' ? ['--ozone-platform=headless'] : []),
       ],
     });
   } catch (err) {

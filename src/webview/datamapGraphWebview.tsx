@@ -17,6 +17,7 @@ import {
   Position,
   ReactFlow,
   ReactFlowProvider,
+  useNodesInitialized,
   useNodesState,
   useReactFlow,
   type Edge,
@@ -1109,6 +1110,14 @@ function GraphCanvas({
       }));
     });
   }, [layoutNodes, layoutKey, setNodes]);
+
+  // Tell the host once React Flow has mounted and measured every vertex.
+  const nodesInitialized = useNodesInitialized();
+  useEffect(() => {
+    if (nodesInitialized) {
+      post({ type: 'rendered', nodeCount: nodes.length });
+    }
+  }, [nodesInitialized, nodes.length]);
 
   // Move the viewport only for the first layout of a project and for search focus; collapsing,
   // expanding or reloading the same datamap must keep the user's current perspective.

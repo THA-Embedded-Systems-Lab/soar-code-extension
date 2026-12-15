@@ -4,6 +4,9 @@ import * as path from 'path';
 import { fileURLToPath } from 'url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 import * as fs from 'fs';
+import { ProjectLoader } from '../../src/server/projectLoader.js';
+import { ProjectContext } from '../../src/server/visualSoarProject.js';
+import { buildDatamapGraph } from '../../src/datamap/datamapGraph.js';
 
 /**
  * Integration Test Suite
@@ -99,5 +102,45 @@ suite('Extension Integration Tests', () => {
     await new Promise(resolve => setTimeout(resolve, 3000));
 
     assert.ok(true, 'Validation command should execute without error');
+  });
+
+  suite('Viewing the datamap', () => {
+    let project: ProjectContext;
+
+    suiteSetup(async () => {
+      const projectFile = path.join(workspaceUri.fsPath, 'BW-Hierarchical.vsa.json');
+      project = await new ProjectLoader().loadProject(projectFile);
+      await vscode.commands.executeCommand('soar.refreshLayout');
+      await vscode.commands.executeCommand('soar.refreshDatamap');
+    });
+
+    const closeEditors = () => vscode.commands.executeCommand('workbench.action.closeAllEditors');
+    setup(closeEditors);
+    suiteTeardown(closeEditors);
+
+    function graphTabs(): vscode.Tab[] {
+      return vscode.window.tabGroups.all
+        .flatMap(group => group.tabs)
+        .filter(
+          tab =>
+            tab.input instanceof vscode.TabInputWebview &&
+            tab.input.viewType.endsWith('soarDatamapGraph')
+        );
+    }
+
+    /**
+     * Run a command that opens the graph. It resolves only after the webview loaded its bundle,
+     * received the graph and rendered it, so a blank or crashed webview fails by timeout.
+     */
+    async function assertOpensGraph(command: string, ...args: unknown[]): Promise<void> {
+      const drawn = await vscode.commands.executeCommand<number>(command, ...args);
+      const expected = buildDatamapGraph(project).nodes.length;
+      assert.ok(expected > 1, 'Test project should have more than the root vertex');
+      assert.strictEqual(drawn, expected, 'Every datamap vertex should be drawn');
+      assert.strictEqual(graphTabs().length, 1, 'One datamap graph tab should be open');
+    }
+
+    test('soar.showDatamapGraph opens the graph and draws every vertex', () =>
+      assertOpensGraph('soar.showDatamapGraph'));
   });
 });

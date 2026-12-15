@@ -15,9 +15,10 @@ export interface DatamapGraphHost {
   onEdited(): void;
 }
 
-/** Messages the webview posts to the host (besides `ready`). */
+/** Messages the webview posts to the host. */
 type WebviewMessage =
   | { type: 'ready' }
+  | { type: 'rendered'; nodeCount: number }
   | { type: 'addAttribute'; vertexId: string }
   | { type: 'addLinkedAttribute'; vertexId: string }
   | { type: 'editAttribute'; toId: string; name: string }
@@ -41,6 +42,15 @@ export class DatamapGraphPanel {
   private ready = false;
   private lastGraph: DatamapGraph | null = null;
   private usageToken = 0;
+  private resolveRendered: (nodeCount: number) => void = () => undefined;
+
+  /**
+   * Resolves with the number of vertices once the webview has drawn its first graph,
+   * or with 0 if the panel is closed before that.
+   */
+  readonly rendered = new Promise<number>(resolve => {
+    this.resolveRendered = resolve;
+  });
 
   static show(extensionUri: vscode.Uri, host: DatamapGraphHost): DatamapGraphPanel {
     if (DatamapGraphPanel.current) {
@@ -143,6 +153,10 @@ export class DatamapGraphPanel {
       this.refresh();
       return;
     }
+    if (msg.type === 'rendered') {
+      this.resolveRendered(msg.nodeCount);
+      return;
+    }
     if (msg.type === 'openReference') {
       const uri = msg.uri.startsWith('file:')
         ? vscode.Uri.parse(msg.uri)
@@ -217,6 +231,7 @@ export class DatamapGraphPanel {
 
   private dispose(): void {
     DatamapGraphPanel.current = undefined;
+    this.resolveRendered(0);
     this.disposables.forEach(d => d.dispose());
     this.disposables.length = 0;
   }

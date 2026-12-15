@@ -1293,7 +1293,8 @@ export async function activate(context: vscode.ExtensionContext) {
     })
   );
 
-  // Visual data map (Cytoscape webview); follows datamap tree reloads/edits
+  // Visual data map (React Flow webview); follows datamap tree reloads/edits.
+  // Resolves with the number of vertices drawn (used by the integration tests).
   context.subscriptions.push(
     vscode.commands.registerCommand('soar.showDatamapGraph', () => {
       const getContext = () => datamapProvider.getProjectContext();
@@ -1303,10 +1304,10 @@ export async function activate(context: vscode.ExtensionContext) {
         );
         return;
       }
-      DatamapGraphPanel.show(context.extensionUri, {
+      return DatamapGraphPanel.show(context.extensionUri, {
         getContext,
         onEdited: () => datamapProvider.refresh(),
-      });
+      }).rendered;
     }),
     datamapProvider.onDidChangeTreeData(() => DatamapGraphPanel.refreshIfOpen())
   );
