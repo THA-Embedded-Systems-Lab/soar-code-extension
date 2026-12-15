@@ -8,7 +8,7 @@ import { DEFAULT_SOAR_PORT, platformSettingSuffix } from './debug/soarProcessLau
 import * as lspClient from './client/lspClient.js';
 import { DatamapTreeProvider, DatamapTreeItem } from './datamap/datamapTreeProvider.js';
 import { SoarSearchViewProvider } from './soarSearchViewProvider.js';
-import { DatamapGraphPanel } from './datamap/datamapGraphPanel.js';
+import { DatamapGraphPanel, GraphFocus } from './datamap/datamapGraphPanel.js';
 import { DatamapValidator } from './datamap/datamapValidator.js';
 import { createDiagnostics } from './datamap/datamapDiagnostics.js';
 import { DatamapMetadataCache } from './datamap/datamapMetadata.js';
@@ -1056,25 +1056,46 @@ export async function activate(context: vscode.ExtensionContext) {
     })
   );
 
-  // Register view datamap command for layout nodes
+  // Visual data map (React Flow webview). Resolves with the number of vertices drawn (used by
+  // the integration tests).
+  const showDatamapGraph = (focus?: GraphFocus): Promise<number> =>
+    DatamapGraphPanel.show(
+      context.extensionUri,
+      {
+        getContext: () => datamapProvider.getProjectContext(),
+        onEdited: () => datamapProvider.refresh(),
+      },
+      focus
+    ).rendered;
+
+  // Register view datamap command for layout nodes: opens the visual data map framed on the
+  // node's datamap and switches the datamap tree to it
   context.subscriptions.push(
-    vscode.commands.registerCommand('soar.viewDatamap', async treeItem => {
+    vscode.commands.registerCommand('soar.viewDatamap', async (treeItem?: LayoutTreeItem) => {
       const projectContext = layoutProvider.getProjectContext();
-      if (!projectContext || !treeItem?.node) {
-        vscode.window.showWarningMessage('No node selected');
+      if (!projectContext) {
+        vscode.window.showWarningMessage('No project loaded');
         return;
+      }
+
+      // Only the context menu passes a tree item. From the Command Palette, use the node
+      // selected in the project structure if it has a datamap, otherwise the root datamap.
+      let node = treeItem?.node;
+      if (!node) {
+        const selectedId = layoutTreeView.selection[0]?.node.id;
+        const selected = selectedId ? projectContext.layoutIndex.get(selectedId) : undefined;
+        node =
+          selected && 'dmId' in selected && selected.dmId
+            ? selected
+            : projectContext.project.layout;
       }
 
       // Get datamap ID - use null for root node (OPERATOR_ROOT)
       const datamapId =
-        treeItem.node.type === 'OPERATOR_ROOT'
-          ? null
-          : 'dmId' in treeItem.node
-            ? treeItem.node.dmId
-            : null;
+        node.type !== 'OPERATOR_ROOT' && 'dmId' in node ? (node.dmId ?? null) : null;
 
       // Check if node has a datamap (all nodes should, including root)
-      if (datamapId === null && treeItem.node.type !== 'OPERATOR_ROOT') {
+      if (datamapId === null && node.type !== 'OPERATOR_ROOT') {
         vscode.window.showInformationMessage('This node does not have an associated datamap');
         return;
       }
@@ -1086,8 +1107,10 @@ export async function activate(context: vscode.ExtensionContext) {
       layoutProvider.setCurrentDatamap(datamapId);
 
       // Show success message
-      const displayName = datamapId === null ? `${treeItem.node.name} (root)` : treeItem.node.name;
+      const displayName = datamapId === null ? `${node.name} (root)` : node.name;
       vscode.window.showInformationMessage(`Viewing datamap for: ${displayName}`);
+
+      return showDatamapGraph({ vertexId: datamapId ?? undefined });
     })
   );
 
@@ -1293,21 +1316,16 @@ export async function activate(context: vscode.ExtensionContext) {
     })
   );
 
-  // Visual data map (React Flow webview); follows datamap tree reloads/edits.
-  // Resolves with the number of vertices drawn (used by the integration tests).
+  // The visual data map follows datamap tree reloads/edits
   context.subscriptions.push(
     vscode.commands.registerCommand('soar.showDatamapGraph', () => {
-      const getContext = () => datamapProvider.getProjectContext();
-      if (!getContext()) {
+      if (!datamapProvider.getProjectContext()) {
         vscode.window.showInformationMessage(
           'No active Soar project. Select one with "Soar: Select Project".'
         );
         return;
       }
-      return DatamapGraphPanel.show(context.extensionUri, {
-        getContext,
-        onEdited: () => datamapProvider.refresh(),
-      }).rendered;
+      return showDatamapGraph();
     }),
     datamapProvider.onDidChangeTreeData(() => DatamapGraphPanel.refreshIfOpen())
   );

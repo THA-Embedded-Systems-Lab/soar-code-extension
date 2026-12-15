@@ -107,6 +107,23 @@ suite('Extension Integration Tests', () => {
   suite('Viewing the datamap', () => {
     let project: ProjectContext;
 
+    /** Run `action` and return the notifications the extension showed meanwhile. */
+    async function captureNotifications(
+      action: () => Thenable<unknown>
+    ): Promise<{ info: string[]; warnings: string[] }> {
+      const shown = { info: [] as string[], warnings: [] as string[] };
+      const window = vscode.window as any;
+      const { showInformationMessage, showWarningMessage } = window;
+      window.showInformationMessage = async (message: string) => void shown.info.push(message);
+      window.showWarningMessage = async (message: string) => void shown.warnings.push(message);
+      try {
+        await action();
+      } finally {
+        Object.assign(window, { showInformationMessage, showWarningMessage });
+      }
+      return shown;
+    }
+
     suiteSetup(async () => {
       const projectFile = path.join(workspaceUri.fsPath, 'BW-Hierarchical.vsa.json');
       project = await new ProjectLoader().loadProject(projectFile);
@@ -142,5 +159,29 @@ suite('Extension Integration Tests', () => {
 
     test('soar.showDatamapGraph opens the graph and draws every vertex', () =>
       assertOpensGraph('soar.showDatamapGraph'));
+
+    test('soar.viewDatamap without a tree item (Command Palette) opens the graph', async () => {
+      const shown = await captureNotifications(() => assertOpensGraph('soar.viewDatamap'));
+      assert.deepStrictEqual(shown, {
+        info: [`Viewing datamap for: ${project.project.layout.name} (root)`],
+        warnings: [],
+      });
+    });
+
+    test('soar.viewDatamap on a high-level operator opens the graph and reuses its tab', async () => {
+      const node = [...project.layoutIndex.values()].find(n => n.type === 'HIGH_LEVEL_OPERATOR');
+      assert.ok(node, 'Test project should contain a high-level operator');
+      const shown = await captureNotifications(() =>
+        assertOpensGraph('soar.viewDatamap', { node })
+      );
+      assert.deepStrictEqual(shown, {
+        info: [`Viewing datamap for: ${node.name}`],
+        warnings: [],
+      });
+
+      const column = graphTabs()[0].group.viewColumn;
+      await captureNotifications(() => assertOpensGraph('soar.viewDatamap', { node }));
+      assert.strictEqual(graphTabs()[0].group.viewColumn, column, 'Graph should stay in place');
+    });
   });
 });

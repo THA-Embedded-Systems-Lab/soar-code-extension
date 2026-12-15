@@ -328,6 +328,19 @@ function computeHidden(graph: DatamapGraph, collapsedRowIds: ReadonlySet<string>
   return hidden;
 }
 
+/** `nodeId` and everything it owns: the datamap of one state, without the substates below it. */
+function ownedSubtree(graph: DatamapGraph, nodeId: string): string[] {
+  const ids = new Set([nodeId]);
+  for (const id of ids) {
+    for (const e of graph.edges) {
+      if (e.kind === 'child' && e.source === id) {
+        ids.add(e.target);
+      }
+    }
+  }
+  return [...ids];
+}
+
 function findRow(graph: DatamapGraph, rowId: string): { node: GraphNode; row: GraphRow } | null {
   for (const node of graph.nodes) {
     const row = node.rows.find(r => r.id === rowId);
@@ -828,14 +841,21 @@ interface ViewSettings {
   tidyEdges: boolean;
 }
 
+/** Host request to move the viewport; a new object per request. No `nodeId` = the whole graph. */
+interface FocusRequest {
+  nodeId?: string;
+}
+
 function GraphCanvas({
   graph,
   usage,
   settings,
+  focus,
 }: {
   graph: DatamapGraph;
   usage: GraphUsage | null;
   settings: ViewSettings;
+  focus: FocusRequest | null;
 }) {
   // Both come from the `soar-dev-tools.graph.*` VS Code settings.
   const { showRuleUsage: showUsage, tidyEdges } = settings;
@@ -1136,6 +1156,26 @@ function GraphCanvas({
     return () => clearTimeout(t);
   }, [layoutKey, graph.rootId, fitView]);
 
+  // "View Datamap" on a layout node: frame that state's datamap (instead of the initial fit).
+  const handledFocus = useRef<FocusRequest | null>(null);
+  useEffect(() => {
+    if (!focus || handledFocus.current === focus) {
+      return;
+    }
+    handledFocus.current = focus;
+    const { nodeId } = focus;
+    if (nodeId && !graph.nodes.some(n => n.id === nodeId)) {
+      return;
+    }
+    fittedRoot.current = graph.rootId;
+    if (nodeId) {
+      const toExpand = collapsedAncestorEdges(graph, nodeId, collapsedRowIds);
+      setCollapsedRowIds(prev => new Set([...prev].filter(id => !toExpand.includes(id))));
+    }
+    const nodes = nodeId ? ownedSubtree(graph, nodeId).map(id => ({ id })) : undefined;
+    setTimeout(() => void fitView({ nodes, padding: 0.1, maxZoom: 1.2, duration: 150 }), 100);
+  }, [focus, graph, collapsedRowIds, fitView]);
+
   return (
     <div className="app">
       <div className="canvas">
@@ -1251,6 +1291,7 @@ function App() {
   const [usage, setUsage] = useState<GraphUsage | null>(null);
   const [settings, setSettings] = useState<ViewSettings>({ showRuleUsage: true, tidyEdges: true });
   const [emptyMessage, setEmptyMessage] = useState<string | undefined>(undefined);
+  const [focus, setFocus] = useState<FocusRequest | null>(null);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -1262,6 +1303,8 @@ function App() {
           showRuleUsage: event.data.showRuleUsage !== false,
           tidyEdges: event.data.tidyEdges !== false,
         });
+      } else if (event.data?.type === 'focus') {
+        setFocus({ nodeId: event.data.nodeId as string | undefined });
       } else if (event.data?.type === 'usage') {
         setUsage(event.data.usage as GraphUsage | null);
       }
@@ -1283,7 +1326,7 @@ function App() {
   }
   return (
     <ReactFlowProvider>
-      <GraphCanvas graph={graph} usage={usage} settings={settings} />
+      <GraphCanvas graph={graph} usage={usage} settings={settings} focus={focus} />
     </ReactFlowProvider>
   );
 }

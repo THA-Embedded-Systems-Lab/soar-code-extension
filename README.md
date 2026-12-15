@@ -263,8 +263,8 @@ The linked attribute shares the target's structure instead of copying it.
 
 1. Right-click a high-level operator in the project structure
 2. Select "View Datamap"
-3. The datamap view switches to that substate
-4. Click the home icon to return to root datamap
+3. The visual data map opens at that substate, and the datamap tree switches to it
+4. Click the home icon in the Datamap view to return the tree to the root datamap
 
 To see substates inline instead, under their operator in the root datamap, turn
 on `soar-dev-tools.datamap.expandHighLevelOperators`.
@@ -462,6 +462,7 @@ Access via Command Palette (`Ctrl+Shift+P`):
 | `Soar: Select Soar Project`       | Choose the active project when the workspace has several                                                     |
 | `Soar: Refresh Datamap`           | Reload datamap from project file                                                                             |
 | `Soar: Refresh Project Structure` | Reload project structure                                                                                     |
+| `Soar: View Datamap`              | Open the visual data map at the node selected in the project structure, or the whole datamap                 |
 | `Soar: View Root Datamap`         | Return to root datamap view                                                                                  |
 | `Soar: Show Visual Data Map`      | Open the interactive datamap graph                                                                           |
 | `Soar: Validate Against Datamap`  | Manually validate current file                                                                               |

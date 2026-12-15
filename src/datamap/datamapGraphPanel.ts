@@ -15,6 +15,11 @@ export interface DatamapGraphHost {
   onEdited(): void;
 }
 
+/** What to frame: the datamap below `vertexId`, or the whole graph without one. */
+export interface GraphFocus {
+  vertexId?: string;
+}
+
 /** Messages the webview posts to the host. */
 type WebviewMessage =
   | { type: 'ready' }
@@ -42,6 +47,7 @@ export class DatamapGraphPanel {
   private ready = false;
   private lastGraph: DatamapGraph | null = null;
   private usageToken = 0;
+  private pendingFocus: GraphFocus | undefined;
   private resolveRendered: (nodeCount: number) => void = () => undefined;
 
   /**
@@ -52,11 +58,20 @@ export class DatamapGraphPanel {
     this.resolveRendered = resolve;
   });
 
-  static show(extensionUri: vscode.Uri, host: DatamapGraphHost): DatamapGraphPanel {
-    if (DatamapGraphPanel.current) {
-      DatamapGraphPanel.current.panel.reveal(vscode.ViewColumn.Beside);
-      DatamapGraphPanel.current.refresh();
-      return DatamapGraphPanel.current;
+  /** Open (or reveal) the graph; `focus` moves the viewport, otherwise it is left as it is. */
+  static show(
+    extensionUri: vscode.Uri,
+    host: DatamapGraphHost,
+    focus?: GraphFocus
+  ): DatamapGraphPanel {
+    const open = DatamapGraphPanel.current;
+    if (open) {
+      // No column: stay where the panel is. `Beside` would move it (and reload the webview)
+      // whenever the graph itself is the active editor.
+      open.panel.reveal();
+      open.pendingFocus = focus;
+      open.refresh();
+      return open;
     }
     const panel = vscode.window.createWebviewPanel(
       DatamapGraphPanel.viewType,
@@ -69,6 +84,7 @@ export class DatamapGraphPanel {
       }
     );
     DatamapGraphPanel.current = new DatamapGraphPanel(panel, extensionUri, host);
+    DatamapGraphPanel.current.pendingFocus = focus;
     return DatamapGraphPanel.current;
   }
 
@@ -111,6 +127,10 @@ export class DatamapGraphPanel {
     void this.panel.webview.postMessage(graphViewSettingsMessage());
     this.lastGraph = context ? buildDatamapGraph(context) : null;
     void this.panel.webview.postMessage({ type: 'graph', graph: this.lastGraph });
+    if (this.pendingFocus) {
+      void this.panel.webview.postMessage({ type: 'focus', nodeId: this.pendingFocus.vertexId });
+      this.pendingFocus = undefined;
+    }
     void this.refreshUsage();
   }
 
