@@ -116,6 +116,10 @@ Code. Its tools fall into three main categories:
 
 ![Datamap tree view](https://raw.githubusercontent.com/THA-Embedded-Systems-Lab/soar-code-extension/main/doc/Images/soar-vs-code-extension-datamap.png)
 
+### Visual Data Map
+
+![Visual data map of the BW-Hierarchical project next to the project structure and datamap trees](https://raw.githubusercontent.com/THA-Embedded-Systems-Lab/soar-code-extension/main/doc/Images/datamap-graphical-view.png)
+
 ### Code Validation
 
 ![Validation diagnostics in the Problems panel](https://raw.githubusercontent.com/THA-Embedded-Systems-Lab/soar-code-extension/main/doc/Images/soar-vs-code-extension-problem-panel.png)
