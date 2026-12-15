@@ -3,8 +3,9 @@
 [![CI](https://github.com/THA-Embedded-Systems-Lab/soar-code-extension/actions/workflows/ci.yml/badge.svg)](https://github.com/THA-Embedded-Systems-Lab/soar-code-extension/actions/workflows/ci.yml)
 
 A comprehensive VS Code extension for the Soar cognitive architecture, providing
-syntax highlighting, intelligent code validation, datamap management, and
-seamless VisualSoar project integration.
+syntax highlighting, intelligent code validation, datamap management, an
+interactive visual data map, a debugger for running Soar agents, and seamless
+VisualSoar project integration.
 
 > **⚠️ Important**
 >
@@ -33,22 +34,38 @@ seamless VisualSoar project integration.
 
 - **Real-time Validation**: Checks code against project datamap
 - **Diagnostics**: Highlights errors at exact attribute locations
-- **Code Intelligence**: Foundation for completions and navigation
+- **Code Intelligence**: Completions for attributes, values and operator names
 
 ### Datamap Management
 
 - **Tree View**: Visual representation of working memory structure
-- **CRUD Operations**: Add, edit, delete attributes via UI
+- **CRUD Operations**: Add, edit, delete, and link attributes via UI
 - **Type Support**: SOAR_ID, ENUMERATION, INTEGER, FLOAT, STRING
 - **Cycle Detection**: Prevents infinite expansion of recursive structures
-- **Multiple Views**: Switch between root and substate datamaps
+- **Multiple Views**: Switch between root and substate datamaps, or show
+  high-level operator substates inline
+- **Search**: One search field at the bottom of the Soar sidebar filters the
+  datamap and project structure trees, including operator names
+
+### Visual Data Map
+
+- **Command**: "Show Visual Data Map" (also a button in the Datamap view title bar)
+- **Graph View**: Each identifier is a box, each attribute a row; edges start at
+  the attribute that points to them
+- **Edit in Place**: Add, link, edit, and delete attributes from the graph
+- **Rule Usage**: Marks attributes that are tested but never created, created but
+  never tested, or unused, and lists the rules that test or create each attribute
+- **Search**: Find operators, states, attributes, values, and rules, and zoom to them
+- **Open Files**: Jump from an operator or substate to its `.soar` file or folder
 
 ### Project Structure
 
 - **Layout Tree**: Hierarchical view of operators and files
 - **VisualSoar Compatible**: Full bidirectional compatibility
 - **Quick Navigation**: Click to open files
-- **CRUD Operations**: Add operators, substates, files, folders
+- **CRUD Operations**: Add operators, impasse operators, files, folders; rename
+  and delete
+- **Drag and Drop**: Move operators and files, including their files on disk
 - **Orphan Detection**: Find and import untracked .soar files
 
 ### Code Validation
@@ -57,6 +74,23 @@ seamless VisualSoar project integration.
 - Reports errors at actual attribute locations
 - Escalated to errors (breaks Soar import if invalid)
 - Auto-validates on save
+- **Check Project**: One command runs all project-wide checks: datamap and LSP
+  validation of every file, datamap integrity, operator/datamap sync, and
+  datamap attributes no rule uses
+
+### Debugging
+
+- **Start Agent and Debug**: Starts your local Soar installation with the active
+  project and connects the debugger
+- **Attach**: Connect to a Soar kernel that is already listening on an SML socket
+- **Stepping**: Step by decision cycle, by phase, or out of a substate; continue,
+  pause, and restart (`init-soar`)
+- **Inspect**: Goal stack in the Call Stack view; working memory, operator, and
+  IO link in the Variables view; Watch expressions
+- **Debug Console**: Run Soar CLI commands and read the agent's trace output
+- **Stop Phase**: Choose the phase Soar stops before and see the current phase
+- **Working Memory Graph**: Live graph of working memory that marks changes
+  since the last stop
 
 ### MCP
 
@@ -65,8 +99,8 @@ seamless VisualSoar project integration.
 > The MCP requires a nodejs 24.x installation on your system.
 
 A built-in MCP server exposes the extension's functionality to LLM/agent
-workflows (auto-registered for VS Code and Claude Code). Its tools fall into
-three main categories:
+workflows. Run "Soar: Setup MCP Server" to register it for VS Code and Claude
+Code. Its tools fall into three main categories:
 
 - **Datamap**: inspect and edit the working memory structure
 - **Project Structure**: query and modify the layout (operators, files, folders)
@@ -98,14 +132,16 @@ three main categories:
 
 ### Prerequisites
 
-- VS Code 1.80.0 or higher
-- Node.js 18+ (for development)
+- VS Code 1.125.0 or higher
+- [Soar](https://github.com/soargroup/soar/) installed, to run and debug agents
+- Node.js 24.x, for the MCP server and for development
 
 ### Installation
 
 #### From VSIX
 
-1. Download the `.vsix` file from releases
+1. Download the `.vsix` file from
+   [releases](https://github.com/THA-Embedded-Systems-Lab/soar-code-extension/releases)
 2. Open VS Code
 3. Go to Extensions view (`Ctrl+Shift+X`)
 4. Click `...` menu → `Install from VSIX`
@@ -117,8 +153,8 @@ Code terminal.
 #### From Source
 
 ```bash
-git clone <repository-url>
-cd soar-vs-code
+git clone https://github.com/THA-Embedded-Systems-Lab/soar-code-extension.git
+cd soar-code-extension
 npm install
 npm run compile
 # Press F5 to launch Extension Development Host
@@ -126,7 +162,7 @@ npm run compile
 
 #### From VS Code Marketplace (recommended)
 
-Search for the `Soar Tools` extension and click install.
+Search for the `Soar Development Tools` extension and click install.
 
 ### Quick Start
 
@@ -139,25 +175,34 @@ Search for the `Soar Tools` extension and click install.
 
 2. **Open an Existing Soar Project**
 
-   - Open a folder containing a `.vsa.json`, `.vsproj`, or `.soarproj` file
+   - Open a folder containing a `.vsa.json` file
    - The extension auto-loads the project structure
+   - With several projects in the workspace, run "Soar: Select Soar Project"
 
 3. **View Datamap**
 
-   - Open the Soar sidebar (circuit board icon in Activity Bar)
+   - Open the Soar sidebar (Soar icon in the Activity Bar)
    - Explore the "Datamap" tree view
    - Right-click to add/edit/delete attributes
+   - Click the graph icon in the Datamap title bar for the visual data map
 
 4. **Navigate Project Structure**
 
    - View the "Project Structure" tree
    - Click files to open them
-   - Right-click to add operators or substates
+   - Right-click to add operators, files, or folders
 
 5. **Write Soar Code**
+
    - Create a `.soar` file
    - Get syntax highlighting automatically
    - Save to validate against datamap
+
+6. **Run and Debug the Agent**
+   - Set the path of the Soar CLI in the settings (`soar-dev-tools.executablePath.linux`, `.macos`, or `.windows`)
+   - Run "Soar: Start Agent and Debug"
+   - Step with the debug toolbar and inspect the agent in the Variables view and
+     the working memory graphs
 
 ## Usage
 
@@ -172,6 +217,12 @@ The datamap tree shows your agent's working memory structure:
 - ENUMERATION types show possible values
 - Operator attributes show operator names
 
+#### Search
+
+Type in the search field at the bottom of the Soar sidebar. It filters the
+datamap and the project structure trees at the same time and also matches
+enumeration values, so searching for an operator name finds its `^operator` entry.
+
 #### Add Attribute
 
 1. Right-click a SOAR_ID node in the datamap tree
@@ -181,6 +232,15 @@ The datamap tree shows your agent's working memory structure:
 5. For ENUMERATION, enter comma-separated values
 6. Optionally add a comment
 
+#### Add Linked Attribute
+
+1. Right-click a SOAR_ID node
+2. Select "Add Linked Attribute"
+3. Pick the identifier to link to, then enter the attribute name
+
+The linked attribute shares the target's structure instead of copying it.
+"Reveal Link Owner" jumps to the attribute that owns the shared structure.
+
 #### Edit Attribute
 
 1. Right-click an attribute
@@ -189,6 +249,9 @@ The datamap tree shows your agent's working memory structure:
    - **Rename**: Change attribute name
    - **Edit Comment**: Add/modify description
    - **Change Type**: Convert to different type (⚠️ may delete children)
+   - **Edit Values**: Change the values of an enumeration
+   - **Change Parent**: Move the attribute to another identifier, optionally
+     keeping a link at the old place
 
 #### Delete Attribute
 
@@ -198,10 +261,145 @@ The datamap tree shows your agent's working memory structure:
 
 #### View Substate Datamap
 
-1. Right-click a HIGH_LEVEL_OPERATOR in the project structure
+1. Right-click a high-level operator in the project structure
 2. Select "View Datamap"
 3. The datamap view switches to that substate
 4. Click the home icon to return to root datamap
+
+To see substates inline instead, under their operator in the root datamap, turn
+on `soar-dev-tools.datamap.expandHighLevelOperators`.
+
+### Visual Data Map
+
+#### Open the Graph
+
+Run "Soar: Show Visual Data Map" or click its icon in the Datamap view title
+bar. The graph shows the active project and updates when the datamap or a
+`.soar` file changes.
+
+#### Read the Graph
+
+- Each box is an identifier (SOAR_ID); each row is one attribute. Rows whose
+  value is an identifier have an edge to that identifier's box.
+- Box colors: state green, operator blue, high-level operator orange (thicker
+  border), substate purple.
+- Edges: solid lines connect an identifier to the attribute that owns it, dashed
+  lines are links (shared structure or back-references such as `^superstate`),
+  and dotted purple lines lead from a high-level operator to its substate.
+- Hover a row or a box header to see its datamap comment.
+- The legend at the bottom left explains the colors and marks.
+
+#### Edit
+
+- Hover a row: ✎ edits the attribute, ✕ deletes it (on a link, ✕ removes only
+  the link)
+- `+ attribute` and `+ link` at the bottom of a box add an attribute or a
+  linked attribute
+- Edits use the same dialogs as the tree view and are saved to the `.vsa.json`
+  right away. They are not added to the undo history.
+
+#### Rule Usage
+
+With `soar-dev-tools.graph.showRuleUsage` on (the default), rows show how rules
+use the attribute:
+
+- **Red stripe**: tested by rules but never created, so those rules can never match
+- **Amber stripe**: created but never tested
+- **Dimmed italic**: neither tested nor created
+- **`T<n> C<n>`**: number of rules that test / create the attribute
+
+Click a row to list these rules in the detail panel. Click a rule to open it at
+its line and highlight every attribute it tests (blue) and creates (green).
+Click the empty canvas to clear the highlight.
+
+#### Search
+
+Press `Ctrl+F` / `Cmd+F` or click the search icon in the zoom controls. Filter
+chips below the input limit results to operators, states, structures,
+attributes, values, or rules. Exact matches come first, then similar ones.
+Picking a result expands collapsed parents and zooms to it; picking a rule
+highlights what it tests and creates.
+
+#### Navigate
+
+- Click the chevron on an identifier row to collapse or expand that subtree
+- Drag boxes to rearrange them
+- The file icon at the top right of an operator, high-level operator, substate,
+  or the root state opens its `.soar` file or reveals its folder
+
+### Debugging an Agent
+
+#### Start an Agent
+
+1. Install Soar and set the path of the Soar CLI in the settings:
+   `soar-dev-tools.executablePath.linux`, `.macos`, or `.windows` (for example
+   `/usr/local/bin/soar` or `C:\Soar\bin\soar.bat`)
+2. Run "Soar: Start Agent and Debug"
+3. The extension starts Soar with your project's loader script (`<project>.soar`
+   next to the `.vsa.json`), connects the debugger, and opens the working memory
+   graphs listed in `soar-dev-tools.workingMemory.defaultViews`
+4. The Debug Console shows the agent's startup output, the number of loaded
+   rules, and the trace of each run
+
+#### Attach to a Running Kernel
+
+Start Soar with an SML listener, for example `soar -l -p 12121`, and add a
+launch configuration:
+
+```json
+{
+  "type": "soar-sml",
+  "request": "launch",
+  "name": "Soar: Connect SML Socket",
+  "host": "127.0.0.1",
+  "port": 12121,
+  "agent": "soar"
+}
+```
+
+Add `"sourceFile": "/absolute/path/to/agent.soar"` to have the configuration
+start Soar itself instead.
+
+#### Control the Agent
+
+| Debug action     | Soar                                               |
+| ---------------- | -------------------------------------------------- |
+| Continue / Pause | `run` / `stop`                                     |
+| Step Over        | One decision cycle (`run -d 1`)                    |
+| Step Into        | One phase (`run -p 1`)                             |
+| Step Out         | Decision cycles until the current substate is gone |
+| Restart          | `init-soar`                                        |
+
+The **Soar Stop Phase** view in the Run and Debug sidebar sets the phase Soar
+stops before (click a phase). An arrow icon marks the phase the agent is in.
+
+#### Inspect the Agent
+
+- **Call Stack**: one thread per agent, one frame per state of the goal stack
+- **Variables**: Working Memory, Operator, and IO Link of the selected state.
+  Change the depth with "Soar: Set Variables View Depth" or the `printDepth`
+  launch option.
+- **Watch**: expressions are printed in the context of the selected state
+- **Debug Console**: runs any Soar CLI command, such as `print`, `matches`, or
+  `preferences`
+
+All views also update when another client (the Soar CLI, the Java debugger, an
+MCP client) runs or steps the agent.
+
+#### Working Memory Graph
+
+- "Soar: Show Working Memory Graph" opens a live, read-only graph of the goal
+  stack, drawn like the visual data map. It updates on every stop.
+- "Soar: Add Working Memory View" opens a graph for any `print` command, such
+  as `print <o> -d 3`.
+- Changes since the previous stop are marked: new elements green, removed
+  elements red (struck through), proposed operators orange. The counts are shown
+  at the top right.
+- Identifiers that are empty or cut off by the depth limit are shown as a value
+  with a ⤵ button that loads more levels
+  (`soar-dev-tools.workingMemory.revealDepth`).
+- The goal-stack graph prints `workingMemoryDepth` levels (launch option,
+  default 10).
 
 ### Working with Project Structure
 
@@ -210,21 +408,29 @@ The datamap tree shows your agent's working memory structure:
 1. Right-click a folder or operator in the project structure
 2. Select "Add Operator"
 3. Enter operator name
-4. A new .soar file is created
+4. A new .soar file is created, and the operator is added to the datamap
 
-#### Add Substate
+#### Add a Substate
 
-1. Right-click a folder or operator
-2. Select "Add Substate"
-3. Enter substate name
-4. Creates folder, file, and datamap vertex
+Add an operator to an existing operator: the parent becomes a high-level
+operator with its own substate folder, source file, and datamap.
+
+#### Move, Rename, Delete
+
+- Drag an operator, file, or folder onto another node to move it. Its files
+  move on disk and the datamap follows.
+- "Rename" renames the backing file (and the substate folder) and the
+  operator's `^name` in the datamap.
 
 #### Find Orphaned Files
 
-1. Click the search icon in the Project Structure toolbar
+1. Click "Find Orphaned Files" in the Project Structure title bar
 2. Review list of .soar files not in the project
 3. Select files to import
 4. Files are added to the project structure
+
+Files matching `.soarignore` (gitignore syntax, next to the `.vsa.json`) are
+skipped.
 
 ### Code Validation
 
@@ -250,15 +456,25 @@ Errors appear:
 
 Access via Command Palette (`Ctrl+Shift+P`):
 
-| Command                           | Description                                                                                      |
-| --------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `Soar: Refresh Datamap`           | Reload datamap from project file                                                                 |
-| `Soar: Refresh Project Structure` | Reload project structure                                                                         |
-| `Soar: View Root Datamap`         | Return to root datamap view                                                                      |
-| `Soar: Validate Against Datamap`  | Manually validate current file                                                                   |
-| `Soar: Check Project`             | Run all project-wide checks (datamap + LSP validation, datamap integrity, operator/datamap sync) |
-| `Soar: Find Orphaned Files`       | Find untracked .soar files                                                                       |
-| `Soar: Sync Project Files`        | Import orphaned files                                                                            |
+| Command                           | Description                                                                                                  |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `Soar: Create New Soar Project`   | Create a project with folders, source files, and a default datamap                                           |
+| `Soar: Select Soar Project`       | Choose the active project when the workspace has several                                                     |
+| `Soar: Refresh Datamap`           | Reload datamap from project file                                                                             |
+| `Soar: Refresh Project Structure` | Reload project structure                                                                                     |
+| `Soar: View Root Datamap`         | Return to root datamap view                                                                                  |
+| `Soar: Show Visual Data Map`      | Open the interactive datamap graph                                                                           |
+| `Soar: Validate Against Datamap`  | Manually validate current file                                                                               |
+| `Soar: Check Project`             | Run all project-wide checks (datamap + LSP validation, datamap integrity, operator/datamap sync, rule usage) |
+| `Soar: Find Orphaned Files`       | Find untracked .soar files                                                                                   |
+| `Soar: Find Missing Files`        | Find project files that do not exist on disk                                                                 |
+| `Soar: Sync Project Files`        | Import orphaned files                                                                                        |
+| `Soar: Start Agent and Debug`     | Start the local Soar installation with the active project and attach the debugger                            |
+| `Soar: Show Working Memory Graph` | Open the live working memory graph of the goal stack (while debugging)                                       |
+| `Soar: Add Working Memory View`   | Open a live working memory graph for a `print` command                                                       |
+| `Soar: Set Variables View Depth`  | Change the print depth of the Variables view                                                                 |
+| `Soar: Setup MCP Server`          | Register the MCP server for VS Code and Claude Code                                                          |
+| `Soar: Restart Language Server`   | Restart the Soar language server                                                                             |
 
 ## Project File Format
 
@@ -325,6 +541,9 @@ The extension has two test configurations:
 - Tests for parsers, validators, and core logic
 - No VS Code environment required
 - Use for TDD and quick feedback
+- Includes a smoke test against a real Soar kernel. It uses `SOAR_EXECUTABLE`,
+  a sibling checkout (`../Soar/install/bin/soar`), or `soar` on the PATH, and is
+  skipped when none is found.
 
 **Integration Tests** (`npm run test:ci`)
 
@@ -341,6 +560,10 @@ Both test suites run in CI on all platforms (Linux, Windows, macOS).
 npm version <major | minor | patch>
 ```
 
+This runs lint and unit tests, bumps the version, regenerates `CHANGELOG.md`,
+then commits, tags, and pushes. The pushed tag makes CI build and test on all
+platforms and publish a GitHub release with the `.vsix`.
+
 ### Project Structure
 
 ```
@@ -348,8 +571,11 @@ src/
 ├── extension.ts              # Main entry point
 ├── client/                   # LSP client
 ├── server/                   # LSP server & parser
-├── datamap/                  # Datamap management
-└── layout/                   # Project structure
+├── datamap/                  # Datamap management & visual data map
+├── layout/                   # Project structure
+├── debug/                    # Debug adapter, Soar process launch, working memory graph
+├── mcp/                      # MCP server
+└── webview/                  # Graph webview (React)
 ```
 
 See [doc/ARCHITECTURE.md](doc/ARCHITECTURE.md) for detailed system design.
@@ -367,12 +593,19 @@ See [doc/ARCHITECTURE.md](doc/ARCHITECTURE.md) for detailed system design.
 
 ### Extension Settings
 
-```json
-{
-  "soar-dev-tools.maxNumberOfProblems": 100,
-  "soar-dev-tools.trace.server": "off" // or "messages", "verbose"
-}
-```
+| Setting                                             | Default                                                 | Description                                                                        |
+| --------------------------------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `soar-dev-tools.maxNumberOfProblems`                | `100`                                                   | Maximum number of problems reported per file                                       |
+| `soar-dev-tools.trace.server`                       | `"off"`                                                 | Trace language server communication (`off`, `messages`, `verbose`)                 |
+| `soar-dev-tools.datamap.expandHighLevelOperators`   | `false`                                                 | Show high-level operator substates inline in the datamap tree                      |
+| `soar-dev-tools.datamap.checkStaleItems`            | `true`                                                  | Report datamap attributes no rule uses during Check Project                        |
+| `soar-dev-tools.graph.showRuleUsage`                | `true`                                                  | Visual data map: mark attributes by rule usage and show `T`/`C` badges             |
+| `soar-dev-tools.graph.tidyEdges`                    | `true`                                                  | Graphs: order boxes so edges leave their attribute rows with fewer crossings       |
+| `soar-dev-tools.executablePath.linux`               | `""`                                                    | Soar CLI used by Start Agent and Debug on Linux (`.macos` and `.windows` likewise) |
+| `soar-dev-tools.workingMemory.defaultViews`         | `["print i1 -d 5", "print <o> -d 3", "print <s> -d 3"]` | `print` commands opened as working memory graphs by Start Agent and Debug          |
+| `soar-dev-tools.workingMemory.revealDepth`          | `3`                                                     | Levels loaded by an identifier's reveal button                                     |
+| `soar-dev-tools.workingMemory.showChanges`          | `true`                                                  | Mark working memory changes since the previous stop                                |
+| `soar-dev-tools.workingMemory.foldEmptyIdentifiers` | `true`                                                  | Show empty or cut-off identifiers as values of their parent's row                  |
 
 ## Known Issues
 
