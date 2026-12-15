@@ -78,7 +78,7 @@
                   "attach"
                 ],
                 "default": "launch",
-                "description": "Debug request type. launch and attach both connect to an already running Soar kernel listener."
+                "description": "Debug request type. With sourceFile the extension starts Soar; without it, launch and attach both connect to an already running Soar kernel listener."
               },
               "type": {
                 "type": "string",
@@ -123,7 +123,7 @@
               },
               "sourceFile": {
                 "type": "string",
-                "description": "Absolute path of the file to source on start (-s). When set, the extension starts the local Soar installation (see soar-dev-tools.executablePath.*) and connects to it."
+                "description": "File to source on start (-s), as an absolute path; variables such as ${workspaceFolder} work. When set, the extension starts the local Soar installation (see soar-dev-tools.executablePath.*) and connects to it."
               },
               "soarExecutable": {
                 "type": "string",
@@ -193,7 +193,7 @@
               "type": "soar-sml",
               "request": "launch",
               "name": "Soar: Start Agent",
-              "sourceFile": "${workspaceFolder}/_firstload.soar",
+              "sourceFile": "^\"\\${workspaceFolder}/${1:my-agent}.soar\"",
               "listen": true,
               "workingMemoryViews": [
                 "print i1 -d 5",

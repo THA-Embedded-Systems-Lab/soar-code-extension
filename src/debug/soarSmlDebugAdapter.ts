@@ -1507,7 +1507,21 @@ export class SoarSmlDebugConfigurationProvider
     }
   }
 
-  public async resolveDebugConfiguration(
+  /** Runs before VS Code expands `${...}`, so it only fills in what is missing. */
+  public resolveDebugConfiguration(
+    _folder: vscode.WorkspaceFolder | undefined,
+    config: vscode.DebugConfiguration
+  ): vscode.DebugConfiguration {
+    return {
+      ...config,
+      type: 'soar-sml',
+      request: config.request ?? 'launch',
+      name: config.name ?? 'Soar SML Debug',
+    };
+  }
+
+  /** Runs after `${workspaceFolder}`, `${command:...}` etc. are expanded: paths are usable here. */
+  public async resolveDebugConfigurationWithSubstitutedVariables(
     _folder: vscode.WorkspaceFolder | undefined,
     config: vscode.DebugConfiguration
   ): Promise<vscode.DebugConfiguration | undefined> {

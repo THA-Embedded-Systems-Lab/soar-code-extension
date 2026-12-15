@@ -43,6 +43,7 @@ import '../debug/soar-smoke.test.js';
 import '../debug/working-memory.test.js';
 import '../debug/continue-pause.test.js';
 import '../debug/entry-script.test.js';
+import '../debug/launch-config.test.js';
 import '../webview/row-ordering.test.js';
 // import '../lsp/orphaned-files/helpers/orphaned-files.test';
 import '../lsp/datamap/helpers/datamap-integrity.test.js';
