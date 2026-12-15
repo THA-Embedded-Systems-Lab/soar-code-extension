@@ -270,72 +270,88 @@ export function buildDatamapGraph(context: ProjectContext): DatamapGraph {
     addNode(rootId, 'state (root)', 'state').targets = targetsFor([context.project.layout]);
   }
 
-  for (let head = 0; head < queue.length; head++) {
-    const node = queue[head];
-    const vertex = index.get(node.id);
-    if (!vertex || vertex.type !== 'SOAR_ID') {
-      continue;
-    }
-
-    for (const edge of vertex.outEdges ?? []) {
-      const target = index.get(edge.toId);
-      if (!target) {
-        // Dangling edge (also reported by the integrity check): show it, flagged.
-        node.rows.push({
-          id: `${node.id}::${edge.name}::${edge.toId}`,
-          name: edge.name,
-          valueType: 'SOAR_ID',
-          toId: edge.toId,
-          valueLabel: '⚠ missing target',
-          comment: edge.comment || undefined,
-        });
-        continue;
-      }
-      if (target.type !== 'SOAR_ID') {
-        node.rows.push({
-          id: `${node.id}::${edge.name}::${target.id}`,
-          name: edge.name,
-          valueType: target.type,
-          toId: target.id,
-          valueLabel: describeLeaf(target),
-          choices: target.type === 'ENUMERATION' ? target.choices : undefined,
-          comment: edge.comment || undefined,
-        });
-        continue;
-      }
-      if (nodeById.has(target.id)) {
-        addIdRow(node, edge.name, target.id, 'link', edge.comment);
+  let head = 0;
+  const visitQueued = (): void => {
+    for (; head < queue.length; head++) {
+      const node = queue[head];
+      const vertex = index.get(node.id);
+      if (!vertex || vertex.type !== 'SOAR_ID') {
         continue;
       }
 
-      if (edge.name === 'operator') {
-        const name = getOperatorName(target, index);
-        const substateId = name ? highLevel.get(name.toLowerCase()) : undefined;
-        const isHighLevel = substateId !== undefined && index.get(substateId)?.type === 'SOAR_ID';
-        const opNode = addNode(
-          target.id,
-          name ? `operator: ${name}` : 'operator',
-          isHighLevel ? 'high-level-operator' : 'operator'
-        );
-        opNode.comment = edge.comment || undefined;
-        if (name) {
-          opNode.targets = targetsFor(operatorLayoutNodes(node.id, name));
+      for (const edge of vertex.outEdges ?? []) {
+        const target = index.get(edge.toId);
+        if (!target) {
+          // Dangling edge (also reported by the integrity check): show it, flagged.
+          node.rows.push({
+            id: `${node.id}::${edge.name}::${edge.toId}`,
+            name: edge.name,
+            valueType: 'SOAR_ID',
+            toId: edge.toId,
+            valueLabel: '⚠ missing target',
+            comment: edge.comment || undefined,
+          });
+          continue;
         }
-        addIdRow(node, edge.name, target.id, 'child', edge.comment);
-        if (isHighLevel) {
-          // Synthetic attribute: the substate datamap is not an edge in the datamap itself.
-          if (!nodeById.has(substateId)) {
-            const substateLayout = layoutByDmId.get(substateId);
-            addNode(substateId, `${name} (substate)`, 'substate').targets = targetsFor(
-              substateLayout ? [substateLayout] : []
-            );
+        if (target.type !== 'SOAR_ID') {
+          node.rows.push({
+            id: `${node.id}::${edge.name}::${target.id}`,
+            name: edge.name,
+            valueType: target.type,
+            toId: target.id,
+            valueLabel: describeLeaf(target),
+            choices: target.type === 'ENUMERATION' ? target.choices : undefined,
+            comment: edge.comment || undefined,
+          });
+          continue;
+        }
+        if (nodeById.has(target.id)) {
+          addIdRow(node, edge.name, target.id, 'link', edge.comment);
+          continue;
+        }
+
+        if (edge.name === 'operator') {
+          const name = getOperatorName(target, index);
+          const substateId = name ? highLevel.get(name.toLowerCase()) : undefined;
+          const isHighLevel = substateId !== undefined && index.get(substateId)?.type === 'SOAR_ID';
+          const opNode = addNode(
+            target.id,
+            name ? `operator: ${name}` : 'operator',
+            isHighLevel ? 'high-level-operator' : 'operator'
+          );
+          opNode.comment = edge.comment || undefined;
+          if (name) {
+            opNode.targets = targetsFor(operatorLayoutNodes(node.id, name));
           }
-          addIdRow(opNode, 'substate', substateId, 'substate', undefined, true);
+          addIdRow(node, edge.name, target.id, 'child', edge.comment);
+          if (isHighLevel) {
+            // Synthetic attribute: the substate datamap is not an edge in the datamap itself.
+            if (!nodeById.has(substateId)) {
+              const substateLayout = layoutByDmId.get(substateId);
+              addNode(substateId, `${name} (substate)`, 'substate').targets = targetsFor(
+                substateLayout ? [substateLayout] : []
+              );
+            }
+            addIdRow(opNode, 'substate', substateId, 'substate', undefined, true);
+          }
+        } else {
+          addNode(target.id, `^${edge.name}`, 'other').comment = edge.comment || undefined;
+          addIdRow(node, edge.name, target.id, 'child', edge.comment);
         }
-      } else {
-        addNode(target.id, `^${edge.name}`, 'other').comment = edge.comment || undefined;
-        addIdRow(node, edge.name, target.id, 'child', edge.comment);
       }
+    }
+  };
+  visitQueued();
+
+  // Substates no named operator leads to (impasse substates, mostly) are separate datamaps:
+  // add them as further roots. Parents come first in the layout index, so a nested substate is
+  // still reached through its own operator when there is one.
+  for (const [substateId, layoutNode] of layoutByDmId) {
+    if (!nodeById.has(substateId) && index.get(substateId)?.type === 'SOAR_ID') {
+      addNode(substateId, `${layoutNode.name} (substate)`, 'substate').targets = targetsFor([
+        layoutNode,
+      ]);
+      visitQueued();
     }
   }
 

@@ -97,6 +97,40 @@ suite('buildDatamapGraph', () => {
     assert.strictEqual(graph.nodes.filter(n => n.id === 'root').length, 1);
   });
 
+  test('includes substates no operator leads to (impasse substates) as further roots', () => {
+    const dm: DMVertex[] = [
+      ...vertices,
+      {
+        id: 'tie',
+        type: 'SOAR_ID',
+        outEdges: [
+          { name: 'superstate', toId: 'root' },
+          { name: 'evaluation', toId: 'eval' },
+        ],
+      },
+      { id: 'eval', type: 'SOAR_ID', outEdges: [] },
+    ];
+    const impasse: LayoutNode = {
+      id: 'l3',
+      type: 'HIGH_LEVEL_IMPASSE_OPERATOR',
+      name: 'Impasse__Operator_Tie',
+      file: 'Impasse__Operator_Tie.soar',
+      folder: 'Impasse__Operator_Tie',
+      dmId: 'tie',
+    };
+    const graph = buildDatamapGraph(makeContext(dm, [...layout, impasse]));
+    const tie = graph.nodes.find(n => n.id === 'tie');
+    assert.strictEqual(tie?.kind, 'substate');
+    assert.strictEqual(tie?.title, 'Impasse__Operator_Tie (substate)');
+    assert.ok(
+      graph.nodes.some(n => n.id === 'eval'),
+      'its own structure is included'
+    );
+    assert.ok(
+      graph.edges.some(e => e.source === 'tie' && e.target === 'root' && e.kind === 'link')
+    );
+  });
+
   test('dangling edge is shown as a flagged row without an edge', () => {
     const broken: DMVertex[] = [
       { id: 'root', type: 'SOAR_ID', outEdges: [{ name: 'ghost', toId: 'nope' }] },
