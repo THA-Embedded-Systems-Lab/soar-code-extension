@@ -1,3 +1,59 @@
+## [0.10.0] - 2026-12-15
+
+### Features
+
+- Datamap visualization ([9b55181](https://github.com/THA-Embedded-Systems-Lab/soar-code-extension/commit/9b5518157bfdba2d72548a11e429d482943e62ca))
+- _(debug)_ Start local Soar agent and attach ([2baa09d](https://github.com/THA-Embedded-Systems-Lab/soar-code-extension/commit/2baa09d519544c8c2932f667708ed0732506fbb0))
+- _(debug)_ Live working memory graph ([a7e5830](https://github.com/THA-Embedded-Systems-Lab/soar-code-extension/commit/a7e583004c9e3e5166846f3e5f8c83caf489250b))
+- _(debug)_ Bounded working memory depth, reveal and print views ([94553b9](https://github.com/THA-Embedded-Systems-Lab/soar-code-extension/commit/94553b959ee9fcd69a69e51fa20a9d1bf37159ee))
+- _(debug)_ Working memory change marks ([2108d6a](https://github.com/THA-Embedded-Systems-Lab/soar-code-extension/commit/2108d6a72a7cb6850d50307995d3d4bfcfe12f12))
+- _(graph)_ Reduce edge crossings with row-aware ordering ([1f1e668](https://github.com/THA-Embedded-Systems-Lab/soar-code-extension/commit/1f1e6680dbe10ce635b857a0cb1876ec19366654))
+- _(debug)_ Highlight the active stop phase and re-sync on every stop ([3c3c047](https://github.com/THA-Embedded-Systems-Lab/soar-code-extension/commit/3c3c047cd1131d7730c729b8be7f7ccde59e63db))
+- _(debug)_ Track the agent's current phase independently of the stop phase ([fc4d3f9](https://github.com/THA-Embedded-Systems-Lab/soar-code-extension/commit/fc4d3f93d7ae24fbbe3aa7b99c5856cc35746ab9))
+- _(debug)_ Restart arrow runs init-soar; resync views after any init ([52a9169](https://github.com/THA-Embedded-Systems-Lab/soar-code-extension/commit/52a916954f6dd0c39f19d79b1dae3d38a3640a28))
+- _(debug)_ Fold empty working memory identifiers into their parent row ([1e4edfb](https://github.com/THA-Embedded-Systems-Lab/soar-code-extension/commit/1e4edfbf33848a5bcc9139fa16b756ecfb95e91c))
+- _(graph)_ Replace graph toolbar with settings, zoom-control search and legend ([9bab9b0](https://github.com/THA-Embedded-Systems-Lab/soar-code-extension/commit/9bab9b00b4ea867b4281a11757c8793240c4a60b))
+- _(debug)_ Stream Soar agent output to a terminal and report loaded rules ([ad44997](https://github.com/THA-Embedded-Systems-Lab/soar-code-extension/commit/ad449971909117ed3156be5e580eefcb76f777a0))
+- _(debug)_ Refresh views when someone else runs or steps the agent ([f4796ed](https://github.com/THA-Embedded-Systems-Lab/soar-code-extension/commit/f4796edb6f28716e3c44a29b82ee79d78a4d81f6))
+- _(graph)_ Open the visual data map from View Datamap ([5aa9109](https://github.com/THA-Embedded-Systems-Lab/soar-code-extension/commit/5aa910950e1e0f302a5db14726c1c33fa8150308))
+- _(graph)_ Launch the project selector when no project is active ([b48e660](https://github.com/THA-Embedded-Systems-Lab/soar-code-extension/commit/b48e660d0d50b880576c21700266257c31a7d88d))
+- _(debug)_ Start the active project from launch.json or F5 ([e130164](https://github.com/THA-Embedded-Systems-Lab/soar-code-extension/commit/e1301649d0ee629ee799bdbf3d890192e8d67df8))
+
+### Bug Fixes
+
+- _(debug)_ Start the selected project; machine-overridable soar path ([6dc8e09](https://github.com/THA-Embedded-Systems-Lab/soar-code-extension/commit/6dc8e09834e121087b4a757252a73a948ea5e768))
+- _(debug)_ Stop phase is 'propose', not 'proposal' ([e668917](https://github.com/THA-Embedded-Systems-Lab/soar-code-extension/commit/e6689178101b0f9c6c74ed86a2da56bcae195947))
+- _(debug)_ Find the agent's _firstload.soar through the layout tree ([435b1c4](https://github.com/THA-Embedded-Systems-Lab/soar-code-extension/commit/435b1c4cf18e41b7cf9a55e48059be79fbe4e564))
+- _(debug)_ Step over = 1 decision cycle, step in = 1 phase, step out = leave substate ([ef31dea](https://github.com/THA-Embedded-Systems-Lab/soar-code-extension/commit/ef31dea7c10dca8072b9cebce71f03ed27de3e92))
+- _(debug)_ Continue runs in the background so VS Code shows Pause ([871349e](https://github.com/THA-Embedded-Systems-Lab/soar-code-extension/commit/871349e5d46ffdf8680dc6e4028a66e9f4a7792d))
+- _(debug)_ Drop the 'current' text label; the arrow icon marks the phase ([33b9c9e](https://github.com/THA-Embedded-Systems-Lab/soar-code-extension/commit/33b9c9e7775ca3373ac642d15f2f340e2ac0c97f))
+- _(debug)_ Source <project>.soar instead of _firstload.soar on agent start ([a32f95d](https://github.com/THA-Embedded-Systems-Lab/soar-code-extension/commit/a32f95da24e2d7aaedf31a1b82cc5d32299c9ddd))
+- _(debug)_ Quote the source file path passed to the Soar CLI ([f700f38](https://github.com/THA-Embedded-Systems-Lab/soar-code-extension/commit/f700f38b8871342423d6be8cd5bff65e40cf7dcb))
+- _(graph)_ Show impasse and other unreachable substates in the visual data map ([0eb9832](https://github.com/THA-Embedded-Systems-Lab/soar-code-extension/commit/0eb9832199f020ecb3d20ce11495a3854b882918))
+- _(debug)_ Start an agent on a free port instead of reaching another one ([0e78b23](https://github.com/THA-Embedded-Systems-Lab/soar-code-extension/commit/0e78b2339eed7b4cf24d1157b2fb21fdefb19988))
+- _(debug)_ Expand variables in sourceFile and correct the Start Agent template ([606f1a6](https://github.com/THA-Embedded-Systems-Lab/soar-code-extension/commit/606f1a670a51849b12c287b7e391ff9a1c154992))
+
+### Refactor
+
+- _(config)_ [**breaking**] Prefix new settings with soar-dev-tools ([822edac](https://github.com/THA-Embedded-Systems-Lab/soar-code-extension/commit/822edacd787deeadf809866f788e504babcc6659))
+- _(debug)_ Show agent output in the Debug Console instead of a terminal ([8f4162a](https://github.com/THA-Embedded-Systems-Lab/soar-code-extension/commit/8f4162a8146537e2f10a1b8eac47c7704d066267))
+
+### Documentation
+
+- Document the visual data map, debugging and settings in README ([8e007ba](https://github.com/THA-Embedded-Systems-Lab/soar-code-extension/commit/8e007ba3956a35f309886152d84526e9819c4662))
+- Add screenshot of the visual data map ([333af3a](https://github.com/THA-Embedded-Systems-Lab/soar-code-extension/commit/333af3a7ddb062a87bb208398b34082610418a53))
+- Add screenshot of starting and debugging an agent ([fff0752](https://github.com/THA-Embedded-Systems-Lab/soar-code-extension/commit/fff075255638311f5b4aa6d2fe01c8d247385cf6))
+
+### Testing
+
+- _(debug)_ Add real-kernel smoke test for water-jug-simple ([335dcb6](https://github.com/THA-Embedded-Systems-Lab/soar-code-extension/commit/335dcb6306718f6b6b50f7feb6dbde5722ccbcd7))
+- _(graph)_ Compare file targets as native paths ([f890774](https://github.com/THA-Embedded-Systems-Lab/soar-code-extension/commit/f8907749832f11c7ed26f8ca69a1ff8f525f5a70))
+- _(graph)_ Check in test:ci that the visual data map opens and draws ([870e9d3](https://github.com/THA-Embedded-Systems-Lab/soar-code-extension/commit/870e9d3762f354bded8b77f47a57a055c62d71bf))
+
+### Miscellaneous Tasks
+
+- Update dependencies ([d9570a1](https://github.com/THA-Embedded-Systems-Lab/soar-code-extension/commit/d9570a13087c3949041b633b23a6c60aea92a7a4))
+
 ## [0.9.0] - 2026-09-08
 
 ### Features
