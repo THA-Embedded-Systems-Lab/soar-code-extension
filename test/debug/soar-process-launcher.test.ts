@@ -7,6 +7,7 @@ import { AgentLog } from '../../src/debug/agentLog.js';
 import { parsePrintEvent } from '../../src/debug/soarSmlDebugAdapter.js';
 import {
   buildSoarArgs,
+  chooseSoarPort,
   launchSoarProcess,
   platformSettingSuffix,
   quoteSoarWord,
@@ -63,6 +64,21 @@ suite('soarProcessLauncher', () => {
     await waitForPort('127.0.0.1', port, 1000);
     await new Promise(r => server.close(r));
     await assert.rejects(waitForPort('127.0.0.1', port, 300));
+  });
+
+  test('chooseSoarPort never hands out a port another agent listens on', async () => {
+    const other = net.createServer().listen(0, '127.0.0.1');
+    await new Promise(r => other.once('listening', r));
+    const taken = (other.address() as net.AddressInfo).port;
+    try {
+      const free = await chooseSoarPort(undefined, taken);
+      assert.notStrictEqual(free, taken);
+      assert.strictEqual(await chooseSoarPort(free), free);
+      await assert.rejects(chooseSoarPort(taken), /already in use/);
+    } finally {
+      await new Promise(r => other.close(r));
+    }
+    assert.strictEqual(await chooseSoarPort(undefined, taken), taken);
   });
 
   test('launchSoarProcess resolves after the CLI prompt and exposes startup output', async function () {

@@ -4,7 +4,7 @@ import * as fs from 'fs';
 import { ProjectLoader } from './server/projectLoader.js';
 import { findEntryScript, findLoaderScript } from './layout/layoutPaths.js';
 import { WorkingMemoryPanel } from './debug/workingMemoryPanel.js';
-import { DEFAULT_SOAR_PORT, platformSettingSuffix } from './debug/soarProcessLauncher.js';
+import { platformSettingSuffix } from './debug/soarProcessLauncher.js';
 import * as lspClient from './client/lspClient.js';
 import { DatamapTreeProvider, DatamapTreeItem } from './datamap/datamapTreeProvider.js';
 import { SoarSearchViewProvider } from './soarSearchViewProvider.js';
@@ -150,7 +150,6 @@ export async function activate(context: vscode.ExtensionContext) {
         request: 'launch',
         name: active ? `Soar: ${active.displayName}` : 'Soar: Start Agent',
         sourceFile,
-        port: DEFAULT_SOAR_PORT,
         listen: true,
         workingMemoryViews: vscode.workspace
           .getConfiguration('soar-dev-tools')

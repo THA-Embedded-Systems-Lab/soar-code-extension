@@ -99,7 +99,7 @@
               "port": {
                 "type": "number",
                 "default": 12121,
-                "description": "Port of Soar SML listener socket."
+                "description": "Port of Soar SML listener socket. When the extension starts Soar (sourceFile) and no port is set, a free one is used if 12121 is taken."
               },
               "agent": {
                 "type": "string",
@@ -194,7 +194,6 @@
               "request": "launch",
               "name": "Soar: Start Agent",
               "sourceFile": "${workspaceFolder}/_firstload.soar",
-              "port": 12121,
               "listen": true,
               "workingMemoryViews": [
                 "print i1 -d 5",

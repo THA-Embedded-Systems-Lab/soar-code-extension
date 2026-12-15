@@ -115,6 +115,53 @@ export function waitForPort(
   });
 }
 
+/** Whether something accepts connections on this local port. */
+function isPortInUse(port: number): Promise<boolean> {
+  return new Promise((resolve, reject) => {
+    const socket = net.connect({ host: '127.0.0.1', port });
+    socket.once('connect', () => {
+      socket.destroy();
+      resolve(true);
+    });
+    socket.once('error', (error: NodeJS.ErrnoException) => {
+      socket.destroy();
+      if (error.code === 'ECONNREFUSED') {
+        resolve(false);
+      } else {
+        reject(error);
+      }
+    });
+  });
+}
+
+/**
+ * Port for a Soar kernel we are about to start. A kernel whose port is taken keeps running without
+ * a listener, so the debugger would silently connect to whatever agent already listens there.
+ * Without a requested port: the default one if free, otherwise any free port.
+ */
+export async function chooseSoarPort(
+  requested?: number,
+  preferred = DEFAULT_SOAR_PORT
+): Promise<number> {
+  if (!(await isPortInUse(requested ?? preferred))) {
+    return requested ?? preferred;
+  }
+  if (requested !== undefined) {
+    throw new Error(
+      `port ${requested} is already in use, probably by another Soar agent. ` +
+        'Stop it, or remove "port" from the launch configuration to use a free one.'
+    );
+  }
+  return new Promise((resolve, reject) => {
+    const probe = net.createServer();
+    probe.once('error', reject);
+    probe.listen(0, '127.0.0.1', () => {
+      const { port } = probe.address() as net.AddressInfo;
+      probe.close(() => resolve(port));
+    });
+  });
+}
+
 /** Sourcing a large agent can take a while; after this we attach anyway. */
 const STARTUP_TIMEOUT_MS = 60000;
 

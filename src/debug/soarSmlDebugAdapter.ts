@@ -9,6 +9,7 @@ import {
 } from './workingMemory.js';
 import { AgentLog, agentLogs } from './agentLog.js';
 import {
+  chooseSoarPort,
   DEFAULT_SOAR_PORT,
   launchSoarProcess,
   platformSettingSuffix,
@@ -1510,7 +1511,8 @@ export class SoarSmlDebugConfigurationProvider
     _folder: vscode.WorkspaceFolder | undefined,
     config: vscode.DebugConfiguration
   ): Promise<vscode.DebugConfiguration | undefined> {
-    const port = typeof config.port === 'number' ? config.port : DEFAULT_SOAR_PORT;
+    const requestedPort = typeof config.port === 'number' ? config.port : undefined;
+    let port = requestedPort ?? DEFAULT_SOAR_PORT;
     let host = typeof config.host === 'string' ? config.host : '127.0.0.1';
     let soarProcessId: string | undefined;
 
@@ -1527,12 +1529,13 @@ export class SoarSmlDebugConfigurationProvider
         );
         return undefined;
       }
-      const processId = `${Date.now()}-${port}`;
+      const processId = `${Date.now()}-${requestedPort ?? 'auto'}`;
       const log = new AgentLog();
       agentLogs.set(processId, log);
       let startupDone = false;
       log.writeInfo(`${executable} -s ${config.sourceFile}`);
       try {
+        port = await chooseSoarPort(requestedPort);
         const handle = await launchSoarProcess({
           executable,
           sourceFile: config.sourceFile,

@@ -364,6 +364,9 @@ launch configuration:
 Add `"sourceFile": "/absolute/path/to/agent.soar"` to have the configuration
 start Soar itself instead.
 
+The agent uses port 12121, or any free port if that one is taken. Set `port` to
+require a specific one.
+
 #### Control the Agent
 
 | Debug action     | Soar                                               |
