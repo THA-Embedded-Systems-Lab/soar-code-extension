@@ -275,7 +275,7 @@ on `soar-dev-tools.datamap.expandHighLevelOperators`.
 
 Run "Soar: Show Visual Data Map" or click its icon in the Datamap view title
 bar. The graph shows the active project and updates when the datamap or a
-`.soar` file changes.
+`.soar` file changes. If no project is active, you choose one first.
 
 #### Read the Graph
 

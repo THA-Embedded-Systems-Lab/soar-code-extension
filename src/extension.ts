@@ -756,6 +756,8 @@ export async function activate(context: vscode.ExtensionContext) {
 
   // Track the current project to avoid resetting undo on reload
   let currentProjectFile: string | null = null;
+  // Settles once startup discovery, then the latest project (re)load, is done
+  let projectReady: Promise<unknown> = Promise.resolve();
 
   const projectChangeDisposable = projectManager.onDidChangeActiveProject(project => {
     if (project) {
@@ -770,7 +772,7 @@ export async function activate(context: vscode.ExtensionContext) {
         console.log(`Reloading same project ${project.projectFile} - keeping undo history`);
       }
 
-      void Promise.all([
+      projectReady = Promise.all([
         datamapProvider.loadProjectFromFile(project.projectFile),
         layoutProvider.loadProjectFromFile(project.projectFile),
       ]);
@@ -781,6 +783,30 @@ export async function activate(context: vscode.ExtensionContext) {
     }
   });
   context.subscriptions.push(projectChangeDisposable);
+
+  /**
+   * Make sure a project is active and loaded in both trees; with none active, launch the project
+   * selector. Returns false if there is still no loaded project: selection cancelled, none in the
+   * workspace, or loading failed (the latter two have been reported to the user by then).
+   */
+  const ensureActiveProject = async (): Promise<boolean> => {
+    const isLoaded = () => {
+      const projectFile = projectManager.getActiveProject()?.projectFile;
+      return (
+        projectFile !== undefined &&
+        layoutProvider.getProjectContext()?.projectFile === projectFile &&
+        datamapProvider.getProjectContext()?.projectFile === projectFile
+      );
+    };
+    await projectReady;
+    if (!projectManager.getActiveProject()) {
+      await projectManager.showProjectSelector();
+      await projectReady;
+    } else if (!isLoaded()) {
+      await reloadLayoutAndDatamap();
+    }
+    return isLoaded();
+  };
 
   // Register commands for layout tree
   context.subscriptions.push(
@@ -1072,17 +1098,18 @@ export async function activate(context: vscode.ExtensionContext) {
   // node's datamap and switches the datamap tree to it
   context.subscriptions.push(
     vscode.commands.registerCommand('soar.viewDatamap', async (treeItem?: LayoutTreeItem) => {
-      const projectContext = layoutProvider.getProjectContext();
-      if (!projectContext) {
-        vscode.window.showWarningMessage('No project loaded');
-        return;
-      }
-
       // Only the context menu passes a tree item. From the Command Palette, use the node
       // selected in the project structure if it has a datamap, otherwise the root datamap.
       let node = treeItem?.node;
+      const selectedId = layoutTreeView.selection[0]?.node.id;
+      if (!node && !(await ensureActiveProject())) {
+        return;
+      }
+      const projectContext = layoutProvider.getProjectContext();
+      if (!projectContext) {
+        return;
+      }
       if (!node) {
-        const selectedId = layoutTreeView.selection[0]?.node.id;
         const selected = selectedId ? projectContext.layoutIndex.get(selectedId) : undefined;
         node =
           selected && 'dmId' in selected && selected.dmId
@@ -1134,7 +1161,7 @@ export async function activate(context: vscode.ExtensionContext) {
   );
 
   // Auto-discover and load projects
-  (async () => {
+  projectReady = (async () => {
     await projectManager.discoverProjects();
     await projectManager.restoreActiveProject();
 
@@ -1318,15 +1345,9 @@ export async function activate(context: vscode.ExtensionContext) {
 
   // The visual data map follows datamap tree reloads/edits
   context.subscriptions.push(
-    vscode.commands.registerCommand('soar.showDatamapGraph', () => {
-      if (!datamapProvider.getProjectContext()) {
-        vscode.window.showInformationMessage(
-          'No active Soar project. Select one with "Soar: Select Project".'
-        );
-        return;
-      }
-      return showDatamapGraph();
-    }),
+    vscode.commands.registerCommand('soar.showDatamapGraph', async () =>
+      (await ensureActiveProject()) ? showDatamapGraph() : undefined
+    ),
     datamapProvider.onDidChangeTreeData(() => DatamapGraphPanel.refreshIfOpen())
   );
 

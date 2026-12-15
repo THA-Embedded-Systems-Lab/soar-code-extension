@@ -3,6 +3,7 @@
  * Launches VS Code extension host and runs integration tests
  */
 
+import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -16,13 +17,20 @@ async function main() {
     // The path to the extension test runner script
     const extensionTestsPath = path.resolve(__dirname, './integration/index.js');
 
-    // The path to the test workspace (must exist — newer VS Code CLI treats a
-    // missing first positional arg as a script path and crashes).
+    // The test workspace is a fresh copy, so tests can add/delete project files without
+    // touching the Agents submodule. It must exist: newer VS Code CLI treats a missing
+    // first positional arg as a script path and crashes.
     // __dirname is out/test, so repo root is ../..
+    const fixturePath = path.resolve(__dirname, '../../test/legacy-agents/Agents/BW-Hierarchical');
     const testWorkspacePath = path.resolve(
       __dirname,
-      '../../test/legacy-agents/Agents/BW-Hierarchical'
+      '../../.vscode-test/workspace/BW-Hierarchical'
     );
+    fs.rmSync(testWorkspacePath, { recursive: true, force: true });
+    fs.cpSync(fixturePath, testWorkspacePath, {
+      recursive: true,
+      filter: source => path.basename(source) !== '.vscode',
+    });
 
     // Download VS Code, unzip it and run the integration tests
     await runTests({

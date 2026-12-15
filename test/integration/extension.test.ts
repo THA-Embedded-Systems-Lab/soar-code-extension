@@ -1,8 +1,6 @@
 import * as assert from 'assert';
 import * as vscode from 'vscode';
 import * as path from 'path';
-import { fileURLToPath } from 'url';
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 import * as fs from 'fs';
 import { ProjectLoader } from '../../src/server/projectLoader.js';
 import { ProjectContext } from '../../src/server/visualSoarProject.js';
@@ -32,13 +30,9 @@ suite('Extension Integration Tests', () => {
   }
 
   suiteSetup(async () => {
-    // Get the test workspace folder
-    const testProjectPath = path.resolve(
-      __dirname,
-      '../../../test/legacy-agents/Agents/BW-Hierarchical'
-    );
-    workspaceUri = vscode.Uri.file(testProjectPath);
-    workspaceSoarFileUri = vscode.Uri.file(findTopLevelSoarFile(testProjectPath));
+    // The opened workspace: a throwaway copy of a test project (see runTest.ts)
+    workspaceUri = vscode.workspace.workspaceFolders![0].uri;
+    workspaceSoarFileUri = vscode.Uri.file(findTopLevelSoarFile(workspaceUri.fsPath));
 
     // Ensure extension is activated
     extension = vscode.extensions.getExtension('tha-embedded-systems-lab.soar-dev-tools');
@@ -127,6 +121,7 @@ suite('Extension Integration Tests', () => {
     suiteSetup(async () => {
       const projectFile = path.join(workspaceUri.fsPath, 'BW-Hierarchical.vsa.json');
       project = await new ProjectLoader().loadProject(projectFile);
+      await vscode.commands.executeCommand('soar.loadDatamap'); // activates the project if needed
       await vscode.commands.executeCommand('soar.refreshLayout');
       await vscode.commands.executeCommand('soar.refreshDatamap');
     });
@@ -182,6 +177,50 @@ suite('Extension Integration Tests', () => {
       const column = graphTabs()[0].group.viewColumn;
       await captureNotifications(() => assertOpensGraph('soar.viewDatamap', { node }));
       assert.strictEqual(graphTabs()[0].group.viewColumn, column, 'Graph should stay in place');
+    });
+
+    // Last: it replaces the workspace's project file.
+    test('viewing the datamap with no active project launches the project selector', async () => {
+      const projectFile = path.join(workspaceUri.fsPath, 'BW-Hierarchical.vsa.json');
+      const activeState = path.join(workspaceUri.fsPath, '.vscode', 'soar-active-project.json');
+      assert.ok(fs.existsSync(activeState), 'A project should be active before');
+      for (const name of ['first', 'second']) {
+        fs.copyFileSync(projectFile, path.join(workspaceUri.fsPath, `${name}.vsa.json`));
+      }
+
+      // Deleting the active project's file deactivates it.
+      fs.rmSync(projectFile);
+      while (fs.existsSync(activeState)) {
+        await new Promise(resolve => setTimeout(resolve, 50));
+      }
+
+      const window = vscode.window as any;
+      const { showQuickPick } = window;
+      let offered: string[] = [];
+      let choice: string | undefined;
+      window.showQuickPick = async (items: { label: string }[]) => {
+        offered = items.map(item => item.label).sort();
+        return items.find(item => item.label === choice);
+      };
+      try {
+        for (const command of ['soar.viewDatamap', 'soar.showDatamapGraph']) {
+          offered = [];
+          await vscode.commands.executeCommand(command); // cancelled
+          assert.deepStrictEqual(offered, ['first (BW-Hierarchical)', 'second (BW-Hierarchical)']);
+          assert.strictEqual(graphTabs().length, 0, `${command}: cancelling opens nothing`);
+        }
+
+        choice = 'second (BW-Hierarchical)';
+        await assertOpensGraph('soar.viewDatamap');
+        const active = JSON.parse(fs.readFileSync(activeState, 'utf8')).projectFile;
+        assert.strictEqual(path.basename(active), 'second.vsa.json');
+
+        offered = [];
+        await assertOpensGraph('soar.viewDatamap');
+        assert.deepStrictEqual(offered, [], 'No selector once a project is active');
+      } finally {
+        window.showQuickPick = showQuickPick;
+      }
     });
   });
 });
