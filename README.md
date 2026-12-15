@@ -124,6 +124,10 @@ Code. Its tools fall into three main categories:
 
 ![Validation diagnostics in the Problems panel](https://raw.githubusercontent.com/THA-Embedded-Systems-Lab/soar-code-extension/main/doc/Images/soar-vs-code-extension-problem-panel.png)
 
+### Start and Debug an Agent
+
+![Debugging an agent started with Start Agent and Debug: variables and goal stack, working memory graphs and the Debug Console](https://raw.githubusercontent.com/THA-Embedded-Systems-Lab/soar-code-extension/main/doc/Images/visual-wm-start-agent-debug.png)
+
 ### Debugging (SML Socket)
 
 ![Debug adapter — state stack](https://raw.githubusercontent.com/THA-Embedded-Systems-Lab/soar-code-extension/main/doc/Images/soar-vs-code-extension-dap-s1.png)
