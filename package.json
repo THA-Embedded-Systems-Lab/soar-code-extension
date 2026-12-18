@@ -30,6 +30,12 @@
   ],
   "main": "./dist/extension.js",
   "contributes": {
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "soar",
+        "label": "Soar"
+      }
+    ],
     "languages": [
       {
         "id": "soar",
@@ -395,7 +401,7 @@
       },
       {
         "command": "soar.setupMcpServer",
-        "title": "Setup MCP Server",
+        "title": "Setup MCP Server for Claude Code",
         "category": "Soar",
         "icon": "$(plug)"
       },

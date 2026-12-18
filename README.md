@@ -94,13 +94,13 @@ VisualSoar project integration.
 
 ### MCP
 
-> **ℹ️ Note**
->
-> The MCP requires a nodejs 24.x installation on your system.
-
 A built-in MCP server exposes the extension's functionality to LLM/agent
-workflows. Run "Soar: Setup MCP Server" to register it for VS Code and Claude
-Code. Its tools fall into three main categories:
+workflows. VS Code picks it up automatically and runs it on its own Node.js,
+always from the installed extension version. For Claude Code, run "Soar: Setup
+MCP Server for Claude Code" to write it into the workspace's `.mcp.json`; Claude
+Code starts it with `node` from your PATH (Node.js 24.x). After an extension
+update, the extension warns if `.mcp.json` still points at an older version. Its
+tools fall into three main categories:
 
 - **Datamap**: inspect and edit the working memory structure
 - **Project Structure**: query and modify the layout (operators, files, folders)
@@ -148,7 +148,7 @@ For background on the MCP server, see:
 
 - VS Code 1.125.0 or higher
 - [Soar](https://github.com/soargroup/soar/) installed, to run and debug agents
-- Node.js 24.x, for the MCP server and for development
+- Node.js 24.x, for the MCP server in Claude Code and for development
 
 ### Installation
 
@@ -491,26 +491,26 @@ Errors appear:
 
 Access via Command Palette (`Ctrl+Shift+P`):
 
-| Command                           | Description                                                                                                  |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `Soar: Create New Soar Project`   | Create a project with folders, source files, and a default datamap                                           |
-| `Soar: Select Soar Project`       | Choose the active project when the workspace has several                                                     |
-| `Soar: Refresh Datamap`           | Reload datamap from project file                                                                             |
-| `Soar: Refresh Project Structure` | Reload project structure                                                                                     |
-| `Soar: View Datamap`              | Open the visual data map at the node selected in the project structure, or the whole datamap                 |
-| `Soar: View Root Datamap`         | Return to root datamap view                                                                                  |
-| `Soar: Show Visual Data Map`      | Open the interactive datamap graph                                                                           |
-| `Soar: Validate Against Datamap`  | Manually validate current file                                                                               |
-| `Soar: Check Project`             | Run all project-wide checks (datamap + LSP validation, datamap integrity, operator/datamap sync, rule usage) |
-| `Soar: Find Orphaned Files`       | Find untracked .soar files                                                                                   |
-| `Soar: Find Missing Files`        | Find project files that do not exist on disk                                                                 |
-| `Soar: Sync Project Files`        | Import orphaned files                                                                                        |
-| `Soar: Start Agent and Debug`     | Start the local Soar installation with the active project and attach the debugger                            |
-| `Soar: Show Working Memory Graph` | Open the live working memory graph of the goal stack (while debugging)                                       |
-| `Soar: Add Working Memory View`   | Open a live working memory graph for a `print` command                                                       |
-| `Soar: Set Variables View Depth`  | Change the print depth of the Variables view                                                                 |
-| `Soar: Setup MCP Server`          | Register the MCP server for VS Code and Claude Code                                                          |
-| `Soar: Restart Language Server`   | Restart the Soar language server                                                                             |
+| Command                                  | Description                                                                                                  |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `Soar: Create New Soar Project`          | Create a project with folders, source files, and a default datamap                                           |
+| `Soar: Select Soar Project`              | Choose the active project when the workspace has several                                                     |
+| `Soar: Refresh Datamap`                  | Reload datamap from project file                                                                             |
+| `Soar: Refresh Project Structure`        | Reload project structure                                                                                     |
+| `Soar: View Datamap`                     | Open the visual data map at the node selected in the project structure, or the whole datamap                 |
+| `Soar: View Root Datamap`                | Return to root datamap view                                                                                  |
+| `Soar: Show Visual Data Map`             | Open the interactive datamap graph                                                                           |
+| `Soar: Validate Against Datamap`         | Manually validate current file                                                                               |
+| `Soar: Check Project`                    | Run all project-wide checks (datamap + LSP validation, datamap integrity, operator/datamap sync, rule usage) |
+| `Soar: Find Orphaned Files`              | Find untracked .soar files                                                                                   |
+| `Soar: Find Missing Files`               | Find project files that do not exist on disk                                                                 |
+| `Soar: Sync Project Files`               | Import orphaned files                                                                                        |
+| `Soar: Start Agent and Debug`            | Start the local Soar installation with the active project and attach the debugger                            |
+| `Soar: Show Working Memory Graph`        | Open the live working memory graph of the goal stack (while debugging)                                       |
+| `Soar: Add Working Memory View`          | Open a live working memory graph for a `print` command                                                       |
+| `Soar: Set Variables View Depth`         | Change the print depth of the Variables view                                                                 |
+| `Soar: Setup MCP Server for Claude Code` | Register the MCP server in `.mcp.json` for Claude Code (VS Code needs no setup)                              |
+| `Soar: Restart Language Server`          | Restart the Soar language server                                                                             |
 
 ## Project File Format
 

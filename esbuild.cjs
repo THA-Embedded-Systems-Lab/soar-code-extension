@@ -96,7 +96,10 @@ async function main() {
     outfile: 'dist/mcpServer.js',
     external: ['vscode'],
     logLevel: 'silent',
-    define: { 'import.meta.url': 'importMetaUrl' },
+    define: {
+      'import.meta.url': 'importMetaUrl',
+      SOAR_DEV_TOOLS_VERSION: JSON.stringify(require('./package.json').version),
+    },
     banner: { js: "const importMetaUrl = require('url').pathToFileURL(__filename).href;" },
     plugins: [esbuildProblemMatcherPlugin, distPackageJsonPlugin],
   });

@@ -139,8 +139,13 @@ function resolveProjectQueueKey(
   return path.resolve(projectFile);
 }
 
+// The extension version, replaced by esbuild.cjs; undefined when run unbundled (tsx).
+declare const SOAR_DEV_TOOLS_VERSION: string | undefined;
+const serverVersion = typeof SOAR_DEV_TOOLS_VERSION === 'string' ? SOAR_DEV_TOOLS_VERSION : 'dev';
+
 async function main() {
   log('info', 'Starting MCP server', {
+    version: serverVersion,
     logLevel: activeLogLevel,
     workspace: process.env.SOAR_MCP_WORKSPACE || null,
   });
@@ -150,7 +155,7 @@ async function main() {
   const server = new Server(
     {
       name: 'soar-mcp-server',
-      version: '0.1.0',
+      version: serverVersion,
     },
     {
       capabilities: {

@@ -28,7 +28,11 @@ import { ProjectContext } from './server/visualSoarProject.js';
 import { ProjectManager, SoarProjectInfo } from './projectManager.js';
 import { SourceScriptAnalyzer } from './server/sourceScriptParser.js';
 import { getUndoManager, resetUndoManager, UndoManager } from './layout/undoManager.js';
-import { ensureWorkspaceMcpRegistration } from './mcp/mcpRegistration.js';
+import {
+  ensureWorkspaceMcpRegistration,
+  registerMcpServerProvider,
+  warnAboutOutdatedMcpRegistration,
+} from './mcp/mcpRegistration.js';
 import {
   ACTIVE_PROJECT_LOADER_COMMAND,
   SoarSmlDebugAdapterDescriptorFactory,
@@ -355,11 +359,15 @@ export async function activate(context: vscode.ExtensionContext) {
     })
   );
 
+  registerMcpServerProvider(context);
+  void warnAboutOutdatedMcpRegistration(context);
   context.subscriptions.push(
     vscode.commands.registerCommand('soar.setupMcpServer', async () => {
       try {
-        await ensureWorkspaceMcpRegistration(context.extensionPath);
-        vscode.window.showInformationMessage('Soar MCP server registration updated for workspace.');
+        await ensureWorkspaceMcpRegistration(context.extensionPath, context.extension.id);
+        vscode.window.showInformationMessage(
+          'Soar MCP server registered in .mcp.json for Claude Code. VS Code starts it without setup.'
+        );
       } catch (error: any) {
         vscode.window.showErrorMessage(`Failed to configure Soar MCP server: ${error.message}`);
       }
