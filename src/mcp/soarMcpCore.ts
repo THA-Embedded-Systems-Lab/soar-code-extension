@@ -10,6 +10,7 @@ import { DatamapUsageAnalyzer, StaleDatamapItem } from '../datamap/datamapUsage.
 import { SoarTemplates } from '../layout/soarTemplates.js';
 import { SourceScriptManager } from '../layout/sourceScriptManager.js';
 import { promoteOperatorToHighLevel } from '../layout/operatorPromotion.js';
+import { buildLayoutPathIndex } from '../layout/layoutPaths.js';
 import { DatamapValidator, ValidationError } from '../datamap/datamapValidator.js';
 import { SmlArgument, SmlSocketClient } from '../debug/smlSocketClient.js';
 import { generateVertexId } from '../server/idGeneration.js';
@@ -162,7 +163,10 @@ interface DebugSessionState {
 export interface ValidationSummary {
   totalFiles: number;
   filesWithIssues: number;
+  /** Validation errors plus one per missing file, so a missing file never reads as "0 issues". */
   totalIssues: number;
+  /** Layout `.soar` files (relative to the project directory) that do not exist on disk. */
+  missingFiles: string[];
   issuesByFile: Record<string, ValidationError[]>;
   datamapIssues: DatamapIntegrityIssue[];
   /** Datamap attributes never tested and never created by any production. */
@@ -331,10 +335,17 @@ export class SoarMcpCore {
 
   async validateProjectAgainstDatamap(input: ValidateProjectInput): Promise<ValidationSummary> {
     const context = await this.loadDatamapContext(input.projectFile);
-    const soarFiles = this.collectSoarFilesFromLayout(context.project.layout);
+    const soarFiles = [
+      ...new Set(
+        [...buildLayoutPathIndex(context.project).values()]
+          .map(paths => paths.file)
+          .filter((file): file is string => !!file?.endsWith('.soar'))
+      ),
+    ];
     const projectDir = path.dirname(context.projectFile);
 
     const issuesByFile: Record<string, ValidationError[]> = {};
+    const missingFiles: string[] = [];
     let totalIssues = 0;
     let filesWithIssues = 0;
 
@@ -345,6 +356,8 @@ export class SoarMcpCore {
     for (const relativePath of soarFiles) {
       const absolutePath = path.resolve(projectDir, relativePath);
       if (!fs.existsSync(absolutePath)) {
+        missingFiles.push(relativePath);
+        totalIssues += 1;
         continue;
       }
       const fileText = await fs.promises.readFile(absolutePath, 'utf-8');
@@ -381,6 +394,7 @@ export class SoarMcpCore {
       totalFiles: soarFiles.length,
       filesWithIssues,
       totalIssues,
+      missingFiles,
       issuesByFile,
       datamapIssues,
       staleDatamapItems: usage.neverTestedOrCreated,
@@ -1096,29 +1110,6 @@ export class SoarMcpCore {
     });
 
     return baseNode;
-  }
-
-  private collectSoarFilesFromLayout(layoutNode: any): string[] {
-    const results = new Set<string>();
-
-    const visit = (node: any): void => {
-      if (!node || typeof node !== 'object') {
-        return;
-      }
-
-      if (typeof node.file === 'string' && node.file.endsWith('.soar')) {
-        results.add(node.file);
-      }
-
-      if (Array.isArray(node.children)) {
-        for (const child of node.children) {
-          visit(child);
-        }
-      }
-    };
-
-    visit(layoutNode);
-    return Array.from(results.values());
   }
 
   private resolveWorkspaceRoot(explicitWorkspaceRoot?: string): string {
