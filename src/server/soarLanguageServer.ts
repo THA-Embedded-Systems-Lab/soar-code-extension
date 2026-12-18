@@ -24,10 +24,15 @@ import {
   DocumentSymbolParams,
   SymbolInformation,
   SymbolKind,
+  DocumentFormattingParams,
+  DocumentRangeFormattingParams,
+  DocumentOnTypeFormattingParams,
+  TextEdit,
 } from 'vscode-languageserver/node';
 
 import { TextDocument } from 'vscode-languageserver-textdocument';
 import { SoarParser } from './soarParser.js';
+import { computeEdits, computeLineIndent, FormatEdit } from './soarFormatter.js';
 import { SoarDocument, SoarProduction } from './soarTypes.js';
 import { ProjectLoader } from './projectLoader.js';
 import { ProjectContext } from './visualSoarProject.js';
@@ -70,6 +75,9 @@ connection.onInitialize((params: InitializeParams) => {
       hoverProvider: true,
       definitionProvider: true,
       documentSymbolProvider: true,
+      documentFormattingProvider: true,
+      documentRangeFormattingProvider: true,
+      documentOnTypeFormattingProvider: { firstTriggerCharacter: '\n' },
     },
   };
   return result;
@@ -642,6 +650,34 @@ connection.onDefinition((params: DefinitionParams): Location | null => {
 });
 
 // Document Symbols
+const toEdit = (c: FormatEdit): TextEdit =>
+  TextEdit.replace(
+    { start: { line: c.line, character: c.from }, end: { line: c.line, character: c.to } },
+    c.newText
+  );
+
+connection.onDocumentFormatting((params: DocumentFormattingParams): TextEdit[] => {
+  const doc = documents.get(params.textDocument.uri);
+  return doc ? computeEdits(doc.getText()).map(toEdit) : [];
+});
+
+connection.onDocumentRangeFormatting((params: DocumentRangeFormattingParams): TextEdit[] => {
+  const doc = documents.get(params.textDocument.uri);
+  const { start, end } = params.range;
+  return doc
+    ? computeEdits(doc.getText())
+        .filter(c => c.line >= start.line && c.line <= end.line)
+        .map(toEdit)
+    : [];
+});
+
+// Fires after Enter: indent the new line (aligned under the condition's first `^`).
+connection.onDocumentOnTypeFormatting((params: DocumentOnTypeFormattingParams): TextEdit[] => {
+  const doc = documents.get(params.textDocument.uri);
+  const change = doc && computeLineIndent(doc.getText(), params.position.line);
+  return change ? [toEdit(change)] : [];
+});
+
 connection.onDocumentSymbol((params: DocumentSymbolParams): SymbolInformation[] => {
   const doc = parsedDocuments.get(params.textDocument.uri);
   if (!doc) {

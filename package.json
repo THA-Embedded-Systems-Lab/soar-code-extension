@@ -30,6 +30,11 @@
   ],
   "main": "./dist/extension.js",
   "contributes": {
+    "configurationDefaults": {
+      "[soar]": {
+        "editor.formatOnType": true
+      }
+    },
     "mcpServerDefinitionProviders": [
       {
         "id": "soar",

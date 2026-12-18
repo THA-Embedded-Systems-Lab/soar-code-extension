@@ -22,6 +22,7 @@ import '../layout/layoutOperations.test.js';
 import '../layout/layoutMoveRenameSync.test.js';
 import '../layout/undoManager.test.js';
 import '../layout/orphanedFiles.test.js';
+import '../lsp/formatter.test.js';
 
 // Datamap manipulation tests
 import '../datamap-manipulation/fixtures/sub-operator-generation.test.js';
