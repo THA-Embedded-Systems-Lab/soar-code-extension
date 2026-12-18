@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import * as path from 'path';
 import * as fs from 'fs';
 import { ProjectLoader } from './server/projectLoader.js';
-import { findEntryScript, findLoaderScript } from './layout/layoutPaths.js';
+import { findEntryScript, findLoaderScript, isSourceScript } from './layout/layoutPaths.js';
 import { WorkingMemoryPanel } from './debug/workingMemoryPanel.js';
 import { platformSettingSuffix } from './debug/soarProcessLauncher.js';
 import * as lspClient from './client/lspClient.js';
@@ -1591,10 +1591,6 @@ async function validateDocument(document: vscode.TextDocument): Promise<void> {
   } catch (error: any) {
     console.error('Validation error:', error);
   }
-}
-
-function isSourceScript(filePath: string): boolean {
-  return filePath.toLowerCase().endsWith('_source.soar');
 }
 
 /**

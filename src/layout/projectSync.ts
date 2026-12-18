@@ -8,6 +8,7 @@ import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as path from 'path';
 import { ProjectContext, LayoutNode, hasChildren } from '../server/visualSoarProject.js';
+import { isSourceScript, keepsFileInParentFolder } from './layoutPaths.js';
 import { loadSoarIgnore, isIgnoredByPatterns } from './soarIgnore.js';
 import { getUndoManager, UndoManager } from './undoManager.js';
 
@@ -66,6 +67,13 @@ export class ProjectSync {
     // Get all files referenced in the project
     const projectFiles = this.collectProjectFiles(projectContext.project.layout);
 
+    // The loader script `<project>.soar` sits next to the .vsa.json and, like the generated
+    // `*_source.soar` scripts, is intentionally not part of the layout tree.
+    const loaderScript = path.join(
+      projectDir,
+      `${path.basename(projectContext.projectFile, '.vsa.json')}.soar`
+    );
+
     // Convert project files to absolute paths
     const projectFilesAbsolute = new Set(projectFiles.map(f => path.resolve(projectDir, f)));
 
@@ -77,6 +85,10 @@ export class ProjectSync {
 
       // Skip files matched by .soarignore
       if (isIgnoredByPatterns(ig, relativePath)) {
+        continue;
+      }
+
+      if (soarFile === loaderScript || isSourceScript(soarFile)) {
         continue;
       }
 
@@ -148,7 +160,7 @@ export class ProjectSync {
       let filePath: string;
 
       // For HIGH_LEVEL_OPERATOR and HIGH_LEVEL_FILE_OPERATOR, the file is in the parent folder
-      if (node.type === 'HIGH_LEVEL_OPERATOR' || node.type === 'HIGH_LEVEL_FILE_OPERATOR') {
+      if (keepsFileInParentFolder(node)) {
         filePath = parentFolder ? path.join(parentFolder, node.file) : node.file;
       } else {
         filePath = currentFolder ? path.join(currentFolder, node.file) : node.file;
@@ -219,7 +231,7 @@ export class ProjectSync {
 
       // For HIGH_LEVEL_OPERATOR and HIGH_LEVEL_FILE_OPERATOR, the file is in the parent folder
       // but the folder field points to a subfolder for children
-      if (node.type === 'HIGH_LEVEL_OPERATOR' || node.type === 'HIGH_LEVEL_FILE_OPERATOR') {
+      if (keepsFileInParentFolder(node)) {
         filePath = parentFolder ? path.join(parentFolder, node.file) : node.file;
       } else {
         filePath = currentFolder ? path.join(currentFolder, node.file) : node.file;

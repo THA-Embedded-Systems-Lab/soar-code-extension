@@ -254,6 +254,7 @@ Four esbuild bundles are produced into `dist/`. The first three are still `forma
 - `src/layout/projectSync.ts`
   - shared project-file gathering helpers (including existing `.soar` collection) reused by project-wide datamap validation flows
   - `findOrphanedFiles()` loads `.soarignore` via `soarIgnore.ts` and skips matching files before returning
+  - `findOrphanedFiles()` also skips generated `*_source.soar` scripts (`isSourceScript`, `src/layout/layoutPaths.ts`) and the `<project>.soar` loader next to the `.vsa.json` — neither is a layout node. `keepsFileInParentFolder` (same file) is the single rule for where a node's `file` lives (high-level operators, incl. `HIGH_LEVEL_IMPASSE_OPERATOR`, keep it in the parent folder); `buildLayoutPathIndex` and both `ProjectSync` collectors use it. Covered by `test/layout/orphanedFiles.test.ts`.
 - `src/layout/soarIgnore.ts`
   - `loadSoarIgnore(projectRoot)` – reads `.soarignore` (next to `.vsa.json`) using gitignore semantics (`ignore` npm package); returns an `Ignore` instance (empty = nothing ignored if file absent)
   - `isIgnoredByPatterns(ig, relativePath)` – returns true if the path should be excluded

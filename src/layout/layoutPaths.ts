@@ -18,6 +18,25 @@ export interface LayoutNodePaths {
   folder?: string;
 }
 
+/**
+ * High-level operators (incl. impasse operators) keep their own `file` in the *parent* folder;
+ * their `folder` holds the substate files.
+ */
+export function keepsFileInParentFolder(node: LayoutNode): boolean {
+  return (
+    node.type === 'HIGH_LEVEL_OPERATOR' ||
+    node.type === 'HIGH_LEVEL_FILE_OPERATOR' ||
+    node.type === 'HIGH_LEVEL_IMPASSE_OPERATOR'
+  );
+}
+
+/**
+ * `<folder>_source.soar` scripts are generated per folder and never appear in the layout tree.
+ */
+export function isSourceScript(filePath: string): boolean {
+  return filePath.toLowerCase().endsWith('_source.soar');
+}
+
 export function buildLayoutPathIndex(project: VisualSoarProject): Map<string, LayoutNodePaths> {
   const index = new Map<string, LayoutNodePaths>();
 
@@ -29,9 +48,7 @@ export function buildLayoutPathIndex(project: VisualSoarProject): Map<string, La
       entry.folder = folder;
     }
     if ('file' in node && node.file) {
-      const highLevel =
-        node.type === 'HIGH_LEVEL_OPERATOR' || node.type === 'HIGH_LEVEL_FILE_OPERATOR';
-      entry.file = path.join(highLevel ? parentFolder : folder, node.file);
+      entry.file = path.join(keepsFileInParentFolder(node) ? parentFolder : folder, node.file);
     }
     index.set(node.id, entry);
     if (hasChildren(node) && node.children) {
