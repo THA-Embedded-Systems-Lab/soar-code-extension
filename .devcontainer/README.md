@@ -1,6 +1,6 @@
 # DevContainer
 
-Develops inside Docker with Node.js 20, Java 17, and all npm dependencies pre-installed.
+Develops inside Docker with Node.js 22 (Debian bookworm, pinned by digest in `Dockerfile`) and all npm dependencies installed.
 
 ## Requirements
 
@@ -16,9 +16,11 @@ First run pulls the base image and runs `npm install` — takes 2–5 minutes. S
 
 ## What's inside
 
-- Node.js 20, npm, TypeScript
-- Java 17, Gradle
-- ESLint VS Code extension
+- Node.js 22, npm, TypeScript
+- Soar 9.6.5 kernel + CLI, built from the `releases/9.6.5` tag at image build time into `/opt/soar`
+  (`SOAR_EXECUTABLE` points to it; change `SOAR_TAG` in `Dockerfile` to update)
+- `xvfb`, the Electron libraries and `fonts-dejavu-core` (VS Code integration tests, docs screenshots)
+- ESLint, Prettier and markdownlint VS Code extensions
 
 ## Common commands
 
@@ -26,6 +28,7 @@ First run pulls the base image and runs `npm install` — takes 2–5 minutes. S
 npm run compile   # build
 npm run watch     # watch mode
 npm test          # unit tests
+xvfb-run -a --server-args="-screen 0 3000x1900x24" npm run docs:screenshots   # regenerate doc/Images/generated (2880x1800)
 ```
 
 Press `F5` to debug the extension. The integrated terminal runs inside the container; workspace

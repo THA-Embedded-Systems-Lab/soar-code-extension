@@ -1,6 +1,8 @@
 {
   "name": "Soar VS Code Extension",
-  "image": "mcr.microsoft.com/devcontainers/typescript-node:1-20-bullseye",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
   "features": {
     "ghcr.io/devcontainers/features/python:1": {
       "version": "3.11"
@@ -26,6 +28,6 @@
   },
   "forwardPorts": [],
   "postCreateCommand": "npm install && pip install --user pre-commit && pre-commit install",
-  "postStartCommand": "sudo apt-get update && sudo apt-get install -y dbus-x11 libdbus-1-3 libgbm1 libasound2 libgtk-3-0 libnss3 libxss1 xvfb && sudo service dbus start",
+  "postStartCommand": "sudo service dbus start",
   "remoteUser": "node"
 }
